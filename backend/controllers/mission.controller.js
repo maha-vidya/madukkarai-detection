@@ -4,7 +4,7 @@ import Mission from "../models/Mission.js";
 import Alert from "../models/Alert.js";
 import Camera from "../models/Camera.js";
 import { THREAT_LEVELS, levelRank } from "../config/threats.js";
-import { parseClasses } from "../services/threat.service.js";
+import { getConfig, searchClasses } from "../services/threat.service.js";
 import { alertToJSON } from "./alert.controller.js";
 
 export const MISSION_SOURCES = ["drone", "webcam", "video", "image"];
@@ -38,7 +38,7 @@ const defaultName = (source, cameraName, mediaName) => {
 };
 
 /** Create a mission (used by POST /api/missions and by single image checks). */
-export const startMission = async ({ source, name, cameraId, classes, mediaName, user, ended = false }) => {
+export const startMission = async ({ source, name, cameraId, mediaName, user, ended = false }) => {
     let camera = null;
     if (cameraId && mongoose.isValidObjectId(cameraId)) camera = await Camera.findById(cameraId).lean();
     const cleanName = typeof name === "string" ? name.trim().slice(0, 120) : "";
@@ -46,7 +46,7 @@ export const startMission = async ({ source, name, cameraId, classes, mediaName,
     return Mission.create({
         name: cleanName || defaultName(source, camera?.name, media),
         source,
-        classes: parseClasses(classes),
+        classes: searchClasses(await getConfig()),
         camera: camera?._id ?? null,
         cameraName: camera?.name ?? "",
         mediaName: media,
@@ -86,7 +86,7 @@ const findMission = async (req, res) => {
     return m;
 };
 
-// POST /api/missions   { source, name?, cameraId?, classes?, mediaName? }
+// POST /api/missions   { source, name?, cameraId?, mediaName? }
 export const createMission = async (req, res) => {
     const source = req.body?.source;
     if (!MISSION_SOURCES.includes(source)) {
@@ -95,7 +95,8 @@ export const createMission = async (req, res) => {
     if (req.body?.cameraId && !mongoose.isValidObjectId(req.body.cameraId)) {
         return res.status(400).json({ success: false, message: "Unknown camera." });
     }
-    const m = await startMission({ ...req.body, source, user: req.user });
+    const { name, cameraId, mediaName } = req.body;
+    const m = await startMission({ source, name, cameraId, mediaName, user: req.user });
     res.status(201).json({ success: true, mission: missionToJSON(m) });
 };
 

@@ -46,7 +46,6 @@ function ImageDetectionPage() {
   const [result, setResult] = useState<ThreatDetectResponse | null>(null);
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [cameraId, setCameraId] = useState(NO_CAMERA);
-  const [classes, setClasses] = useState("");
   const [showNeutral, setShowNeutral] = useState(true);
   const [config, setConfig] = useState<ThreatConfig | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -60,7 +59,6 @@ function ImageDetectionPage() {
       .getConfig()
       .then(({ data }) => {
         setConfig(data.config);
-        setClasses((c) => c || data.defaultSearch);
       })
       .catch(() => {});
   }, []);
@@ -77,7 +75,7 @@ function ImageDetectionPage() {
     if (!file) return;
     setRunning(true);
     try {
-      const { data } = await threatApi.detect(file, { cameraId: cameraId || undefined, classes });
+      const { data } = await threatApi.detect(file, { cameraId: cameraId || undefined });
       setResult(data);
       notifyMissionsChanged();
       if (data.threat) {
@@ -87,7 +85,7 @@ function ImageDetectionPage() {
         notifyAlertsChanged();
       } else {
         toast.success(
-          data.detections.length ? "Found — no threat animals" : "Nothing found for those classes",
+          data.detections.length ? "Found — no threat animals" : "No threat animals found",
         );
       }
     } catch (e) {
@@ -119,7 +117,7 @@ function ImageDetectionPage() {
     <div className="space-y-4">
       <PageHeader
         title="Image Detection"
-        description="Still-image check: type what to look for. YOLOE searches only those classes; an alarm sounds only for threat animals. Each check is saved in the Mission Report."
+        description="Still-image check for the fixed threat animals; an alarm sounds when one is found. Each check is saved in the Mission Report."
         actions={
           <>
             <Button className="rounded-xl" onClick={run} disabled={!file || running}>
@@ -147,23 +145,8 @@ function ImageDetectionPage() {
         }
       />
 
-      <Panel title="What should I look for?">
-        <div className="space-y-1.5">
-          <Label htmlFor="classes">Classes (comma separated)</Label>
-          <Input
-            id="classes"
-            value={classes}
-            onChange={(e) => setClasses(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && run()}
-            placeholder="e.g. elephant, tiger, leopard"
-            className="rounded-xl"
-            maxLength={500}
-          />
-          <p className="text-[11px] text-muted-foreground">
-            Only these names are searched — nothing is added. Leave empty to use the standard model.
-          </p>
-        </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
+      <Panel title="Detection settings">
+        <div className="grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
           <div className="space-y-1.5">
             <Label htmlFor="camera">Camera / location</Label>
             <select
@@ -189,7 +172,7 @@ function ImageDetectionPage() {
         </div>
         {config && (
           <div className="mt-4 flex flex-wrap gap-2 text-xs">
-            <span className="text-muted-foreground">Alarm sounds for:</span>
+            <span className="text-muted-foreground">Detects only:</span>
             {config.threats.map((t) => (
               <span
                 key={t.key}

@@ -1,8 +1,8 @@
 # Madukkarai Animal Threat Watch
 
 Early-warning console for **elephant, tiger, leopard, gaur and wild-boar** sightings around Madukkarai
-(railway line and villages). A drone / camera operator types the animals to look for, and **YOLOE**
-(open-vocabulary detection) finds them by name, so no custom training is needed to add a new one.
+(railway line and villages). **YOLOE** (open-vocabulary detection) looks for exactly these five
+animals by name. The list is fixed: operators cannot type other classes.
 
 ## Pages
 
@@ -15,28 +15,28 @@ to *End mission*, or one image check.
 |------|------------------------------|
 | **Dashboard** (`/`) | Drone feed state, 30-day missions / objects / alerts / sightings, system status (backend, database, AI, video server), mission activity chart, latest alerts, threat map, last 5 missions |
 | **Live Drone / Webcam** (`/webcam`) | Connect the **drone's live video** (RTSP from the drone / gimbal camera, or an RTMP push from the drone app) or a **webcam / HDMI-USB capture**, then **Start mission**: a frame is scanned every 1–10 s. Detection Result panel, settings panel, and a table of every object found (search, filter, sort, CSV) |
-| **Image Detection** (`/image-detection`) | Type the classes, upload a photo; threat animals boxed by level, alert logged, saved as an image mission |
+| **Image Detection** (`/image-detection`) | Upload a photo; threat animals boxed by level, alert logged, saved as an image mission |
 | **Video Detection** (`/video-detection`) | Load a recorded drone video, Start mission, play it; click a row to jump to that moment |
 | **Mission Report** (`/history`, `/history/:id`) | Every mission with filters (source, time, alerts only, text) and CSV export. A mission's page: frames, detections, alerts, highest level, what was searched and found, and each sighting with its evidence photo (acknowledge, CSV, print / PDF, delete for admins) |
 | **Alert Rules** (`/alerts`) | Tabs: rules (threat animals, levels, per-animal confidence, notification channels) · alert log (evidence photo, notification results, acknowledge + note) · cameras (click the map to place) |
 | **Analytics** (`/analytics`) | Filter by source and Today / 7 / 30 days / All: alerts per day by level, missions per day, alerts by animal, level, hour of day and camera, objects found; CSV |
 | **Profile** (`/profile`) | Name, login email, password, session |
-| **Settings** (`/settings`) | Drone camera RTSP address and feed status, default "look for" classes (all operators), scan interval, siren and desktop notifications, light / dark display, system status |
+| **Settings** (`/settings`) | Drone camera RTSP address and feed status, the fixed list of animals searched (read only), scan interval, siren and desktop notifications, light / dark display, system status |
 
 ## How detection works
 
-1. YOLOE searches **only the classes the operator types** (default `elephant, tiger, leopard, gaur,
-   wild boar`; nothing is added). An empty box uses the standard trained model.
-2. A found class raises an alarm only if it is a threat animal ("Counts as" names in Alert Rules
-   levels tab) and clears **that animal's** minimum confidence. Anything else is shown grey, no alarm.
+1. YOLOE searches **only the fixed threat animals**: `elephant, tiger, leopard, gaur, wild boar`
+   (the first "Counts as" name of each animal in Alert Rules). Anything a client sends is ignored.
+2. A find raises an alarm when it clears **that animal's** minimum confidence; below it, it is shown
+   grey with no alarm.
 3. A threat → an alert (image kept as evidence) → email / SMS / WhatsApp if configured.
 4. Live / video missions: while the same animal stays in view at the same camera, frames add **sightings** to
    one alert of that mission ("seen 12×") instead of a new alert every few seconds (`LIVE_MERGE_MINUTES`, default 5).
 
-Because YOLOE must pick one of the typed names, an animal you did not type can be given the
-closest one: in tests a water buffalo and a wild boar came back as "gaur", a bison as "elephant".
-If such animals are common at a site, add them to the box (e.g. `…, water buffalo, cow`) so they
-get their own name and no alarm. Measurements: [`ai-service-patch/README.md`](ai-service-patch/README.md).
+Because YOLOE must pick one of the five names, another animal can be given the closest one: in
+tests a water buffalo came back as "gaur" and a bison as "elephant" (horses as a low-confidence
+"gaur", below the alarm floor). The per-animal minimum confidence in Alert Rules keeps most of these
+from raising an alarm. Measurements: [`ai-service-patch/README.md`](ai-service-patch/README.md).
 
 ## Run it locally (Ubuntu)
 
@@ -114,9 +114,9 @@ from the drone, nothing pushed yet). Viewing from another computer: add this com
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/auth/login` · `GET/PUT /api/auth/profile` · `PUT /api/auth/change-password` | Account |
-| `POST /api/threat/detect` | Image (multipart `file`, `classes`, `cameraId`, `mode=live`, `missionId`) → detections + alert. Without `missionId` an image check is saved as its own mission |
+| `POST /api/threat/detect` | Image (multipart `file`, `cameraId`, `mode=live`, `missionId`; no class list, the fixed animals are always searched) → detections + alert. Without `missionId` an image check is saved as its own mission |
 | `POST /api/threat/ingest` | Header `X-Ingest-Key`; JSON `{ cameraId, detections: [{class, confidence, bbox}], imageBase64? }` |
-| `GET/PUT /api/threat/config` · `PUT /api/threat/default-search` | Threat animals, levels, confidence, default search (PUT: admin) |
+| `GET/PUT /api/threat/config` | Threat animals, levels, confidence, and the fixed search list (PUT: admin) |
 | `GET/POST /api/missions` · `GET /:id` · `POST /:id/end` · `DELETE /:id` | Missions: list (`source`, `range`, `q`, `threats=1`, `page`), start, report with its alerts, end, delete (admin) |
 | `GET /api/analytics?range=today\|7d\|30d\|all&source=` | Totals and per-day / animal / level / hour / camera / object counts |
 | `GET /api/alerts` · `/stats` · `/:id/image` · `PATCH /:id/acknowledge` · `POST /acknowledge-all` | Alert log |

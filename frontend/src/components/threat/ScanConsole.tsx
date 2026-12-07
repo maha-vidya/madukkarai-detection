@@ -37,6 +37,7 @@ import {
   type Mission,
   type StreamFeed,
   type ThreatDetectResponse,
+  type ThreatDef,
   type ThreatLevel,
 } from "@/api/threat";
 import { LevelBadge } from "@/components/threat/LevelBadge";
@@ -127,7 +128,7 @@ export function ScanConsole({
   const [streaming, setStreaming] = useState(false);
   const [file, setFile] = useState<{ url: string; name: string } | null>(null);
 
-  const [classes, setClasses] = useState("");
+  const [threats, setThreats] = useState<ThreatDef[]>([]);
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [cameraId, setCameraId] = useState(NO_CAMERA);
   const [every, setEvery] = useState<number>(() => readPrefs().scanEvery);
@@ -141,8 +142,8 @@ export function ScanConsole({
   const [rows, setRows] = useState<DetRow[]>([]);
 
   // Latest values for the scan timer without restarting it.
-  const opts = useRef({ classes, cameraId, source, missionId: "" });
-  opts.current = { classes, cameraId, source, missionId: mission?.id ?? "" };
+  const opts = useRef({ cameraId, source, missionId: "" });
+  opts.current = { cameraId, source, missionId: mission?.id ?? "" };
 
   useEffect(() => {
     cameraApi
@@ -151,7 +152,7 @@ export function ScanConsole({
       .catch(() => {});
     threatApi
       .getConfig()
-      .then(({ data }) => setClasses((c) => c || data.defaultSearch))
+      .then(({ data }) => setThreats(data.config.threats))
       .catch(() => {});
   }, []);
 
@@ -321,7 +322,7 @@ export function ScanConsole({
   const scanOnce = useCallback(async (): Promise<boolean> => {
     if (busyRef.current) return true;
     const v = videoRef.current;
-    const { classes: cls, cameraId: cam, source: src, missionId } = opts.current;
+    const { cameraId: cam, source: src, missionId } = opts.current;
     if (!missionId) return false;
     if (src === "file" && v && (v.paused || v.ended)) return true; // wait while paused
     busyRef.current = true;
@@ -330,7 +331,6 @@ export function ScanConsole({
       if (!frame) return true;
       const videoTime = src === "file" && v ? v.currentTime : null;
       const { data } = await threatApi.detect(frame.file, {
-        classes: cls,
         cameraId: cam || undefined,
         live: true,
         missionId,
@@ -398,7 +398,6 @@ export function ScanConsole({
       const { data } = await missionApi.start({
         source: MISSION_SOURCE[source],
         cameraId: cameraId || undefined,
-        classes,
         mediaName: source === "file" ? file?.name : source === "live" ? undefined : feed,
         name: undefined,
       });
@@ -581,7 +580,7 @@ export function ScanConsole({
               <Button
                 className="rounded-xl"
                 variant={source === "file" ? "default" : "outline"}
-                disabled={!ready || starting || !classes.trim()}
+                disabled={!ready || starting}
                 onClick={startMission}
               >
                 <Radar className="h-4 w-4" /> {starting ? "Starting…" : "Start mission"}
@@ -809,23 +808,21 @@ export function ScanConsole({
               )}
 
               <div className="space-y-1.5 border-t border-border/60 pt-4">
-                <Label htmlFor="classes">Look for (comma separated)</Label>
-                <Input
-                  id="classes"
-                  value={classes}
-                  onChange={(e) => setClasses(e.target.value)}
-                  placeholder="e.g. elephant, tiger, leopard"
-                  className="rounded-xl"
-                  maxLength={500}
-                  disabled={scanning}
-                />
-                <p className="text-xs text-muted-foreground">
-                  YOLOE searches only these. Fixed for the whole mission. Default in{" "}
-                  <Link to="/settings" className="underline">
-                    Settings
-                  </Link>
-                  .
-                </p>
+                <p className="text-sm font-medium">Detects only</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {threats.map((t) => (
+                    <span
+                      key={t.key}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1 text-xs"
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: LEVEL_COLOR[t.level] }}
+                      />
+                      {t.label}
+                    </span>
+                  ))}
+                </div>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
                 <div className="space-y-1.5">

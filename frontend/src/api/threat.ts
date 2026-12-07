@@ -123,12 +123,11 @@ export const apiError = (e: unknown, fallback = "Request failed") => {
 };
 
 export const threatApi = {
-  /** `classes`: exactly what YOLOE should search ("elephant, tiger"). Empty = standard model. */
+  /** YOLOE searches only the fixed threat animals (set on the server). */
   detect: (
     file: File,
     opts: {
       cameraId?: string;
-      classes?: string;
       live?: boolean;
       missionId?: string;
       signal?: AbortSignal;
@@ -138,7 +137,6 @@ export const threatApi = {
     form.append("file", file);
     if (opts.missionId) form.append("missionId", opts.missionId);
     if (opts.cameraId) form.append("cameraId", opts.cameraId);
-    if (opts.classes?.trim()) form.append("classes", opts.classes.trim());
     if (opts.live) form.append("mode", "live");
     return api.post<ThreatDetectResponse>("/threat/detect", form, {
       headers: { ...auth(), "Content-Type": "multipart/form-data" },
@@ -151,10 +149,8 @@ export const threatApi = {
       config: ThreatConfig;
       levels: ThreatLevel[];
       notifications: NotificationChannels;
-      defaultSearch: string;
+      searchClasses: string[];
     }>("/threat/config", { headers: auth() }),
-  saveDefaultSearch: (search: string) =>
-    api.put<{ defaultSearch: string }>("/threat/default-search", { search }, { headers: auth() }),
   saveConfig: (config: ThreatConfig) =>
     api.put<{ config: ThreatConfig; warning?: string }>("/threat/config", config, {
       headers: auth(),
@@ -270,13 +266,8 @@ export const missionApi = {
     }),
   get: (id: string) =>
     api.get<{ mission: Mission; alerts: ThreatAlert[] }>(`/missions/${id}`, { headers: auth() }),
-  start: (body: {
-    source: MissionSource;
-    name?: string;
-    cameraId?: string;
-    classes?: string;
-    mediaName?: string;
-  }) => api.post<{ mission: Mission }>("/missions", body, { headers: auth() }),
+  start: (body: { source: MissionSource; name?: string; cameraId?: string; mediaName?: string }) =>
+    api.post<{ mission: Mission }>("/missions", body, { headers: auth() }),
   end: (id: string) =>
     api.post<{ mission: Mission }>(`/missions/${id}/end`, {}, { headers: auth() }),
   remove: (id: string) => api.delete(`/missions/${id}`, { headers: auth() }),

@@ -1,6 +1,5 @@
 import Setting from "../models/Setting.js";
 import {
-    DEFAULT_SEARCH,
     DEFAULT_THREATS,
     MAX_PROMPT_CLASSES,
     THREAT_LEVELS,
@@ -143,18 +142,10 @@ export const summarizeThreats = (classified) => {
     };
 };
 
-// Default text of the "what to search" box (Settings -> Mission defaults).
-const SEARCH_KEY = "defaultSearch";
-
-export const getDefaultSearch = async () => {
-    const doc = await Setting.findOne({ key: SEARCH_KEY }).lean();
-    return typeof doc?.value === "string" ? doc.value : DEFAULT_SEARCH;
-};
-
-export const saveDefaultSearch = async (raw) => {
-    const classes = parseClasses(raw);
-    if (!classes.length) return { error: "Type at least one animal to search for." };
-    const value = classes.join(", ");
-    await Setting.findOneAndUpdate({ key: SEARCH_KEY }, { value }, { upsert: true, new: true });
-    return { value };
-};
+/**
+ * The fixed list YOLOE searches: one name per configured threat animal
+ * (its first "counts as" name), e.g. "elephant, tiger, leopard, gaur, wild boar".
+ * Operators cannot change it; admins change the animals in Alert Rules.
+ */
+export const searchClasses = (config) =>
+    parseClasses(config.threats.map((t) => t.prompts[0]).filter(Boolean));

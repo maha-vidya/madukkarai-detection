@@ -6,6 +6,7 @@ import fs from "fs";
 
 import {
     parseClasses,
+    searchClasses,
     classifyDetections,
     defaultConfig,
     summarizeThreats,
@@ -85,4 +86,8 @@ test("config validation", () => {
     );
     // Old saved configs with a look-alike list still load; the list is ignored.
     assert.deepEqual(Object.keys(validateConfig({ ...cfg, lookalikes: ["cow"] }).config), ["threats"]);
+});
+
+test("searches only the fixed threat animals, one name each", () => {
+    assert.deepEqual(searchClasses(defaultConfig()), ["elephant", "tiger", "leopard", "gaur", "wild boar"]);
 });

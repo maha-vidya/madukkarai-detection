@@ -8,12 +8,10 @@ import Camera from "../models/Camera.js";
 import Mission from "../models/Mission.js";
 import { THREAT_LEVELS, levelRank } from "../config/threats.js";
 import {
-    parseClasses,
     classifyDetections,
     getConfig,
-    getDefaultSearch,
     saveConfig,
-    saveDefaultSearch,
+    searchClasses,
     summarizeThreats,
     validateConfig
 } from "../services/threat.service.js";
@@ -98,12 +96,12 @@ const mergeLiveSighting = async ({ summary, camera, mission }) => {
     return alert;
 };
 
-// POST /api/threat/detect   (multipart: file, classes?, cameraId?, mode?, missionId?)
+// POST /api/threat/detect   (multipart: file, cameraId?, mode?, missionId?)
 // mode=live: frames from a drone / webcam / video mission (repeat sightings are merged).
 // missionId: the running mission the frame belongs to. Without one, a single
 // image check becomes its own (already ended) mission in the Mission Report.
-// YOLOE searches ONLY `classes` ("elephant, tiger"). Empty -> standard model.
-// An alarm is raised only for found classes that are configured threat animals.
+// YOLOE searches ONLY the fixed threat animals (searchClasses). An alarm is
+// raised for those that clear their minimum confidence.
 export const detectThreat = async (req, res) => {
     if (!req.file) {
         return res.status(400).json({ success: false, message: "No image uploaded." });
@@ -125,7 +123,8 @@ export const detectThreat = async (req, res) => {
         }
 
         const config = await getConfig();
-        const classes = parseClasses(req.body?.classes);
+        // Always the fixed threat animals; whatever a client sends is ignored.
+        const classes = searchClasses(config);
 
         let ai;
         try {
@@ -144,7 +143,6 @@ export const detectThreat = async (req, res) => {
             mission = await startMission({
                 source: "image",
                 cameraId: camera?._id,
-                classes,
                 mediaName: req.file.originalname,
                 user: req.user,
                 ended: true
@@ -240,7 +238,7 @@ export const getThreatConfig = async (req, res) => {
         success: true,
         config,
         levels: THREAT_LEVELS,
-        defaultSearch: await getDefaultSearch(),
+        searchClasses: searchClasses(config),
         notifications: { email: ch.email, sms: ch.sms, whatsapp: ch.whatsapp, minLevel: ch.minLevel, cooldownMinutes: ch.cooldownMinutes }
     });
 };
@@ -251,11 +249,4 @@ export const updateThreatConfig = async (req, res) => {
     if (error) return res.status(400).json({ success: false, message: error });
     await saveConfig(config);
     res.json({ success: true, config, warning });
-};
-
-// PUT /api/threat/default-search   (admin)  { search: "elephant, tiger" }
-export const updateDefaultSearch = async (req, res) => {
-    const { value, error } = await saveDefaultSearch(req.body?.search);
-    if (error) return res.status(400).json({ success: false, message: error });
-    res.json({ success: true, defaultSearch: value });
 };

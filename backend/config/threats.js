@@ -1,8 +1,8 @@
 // ============================================================
 // Madukkarai animal-threat rules.
 //
-// YOLOE searches ONLY the classes the operator types. These rules decide
-// which of the found classes raise an alarm:
+// YOLOE searches ONLY these animals (the first "prompts" name of each), so
+// operators cannot add other classes. These rules also decide the alarm:
 //
 // prompts:       class names that count as this animal (e.g. typing
 //                "boar" or "wild boar" both mean the wild-boar threat).
@@ -25,9 +25,6 @@ export const DEFAULT_THREATS = [
 ];
 
 // The AI service accepts at most 20 class names per request.
-// Default "look for" text until an admin changes it in Settings.
-export const DEFAULT_SEARCH = "elephant, tiger, leopard, gaur, wild boar";
-
 export const MAX_PROMPT_CLASSES = 20;
 
 // Default map centre: Madukkarai, Coimbatore district, Tamil Nadu.

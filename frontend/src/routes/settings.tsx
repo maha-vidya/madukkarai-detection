@@ -46,9 +46,7 @@ function SettingsPage() {
     feeds: StreamFeed[];
     droneUrl: string;
   } | null>(null);
-  const [search, setSearch] = useState("");
-  const [savedSearch, setSavedSearch] = useState("");
-  const [savingSearch, setSavingSearch] = useState(false);
+  const [searched, setSearched] = useState<string[]>([]);
   const [channels, setChannels] = useState<NotificationChannels | null>(null);
   const [sound, setSound] = useState(true);
   const [notifyPerm, setNotifyPerm] = useState<NotificationPermission | "unsupported">("default");
@@ -67,8 +65,7 @@ function SettingsPage() {
     threatApi
       .getConfig()
       .then(({ data }) => {
-        setSearch(data.defaultSearch);
-        setSavedSearch(data.defaultSearch);
+        setSearched(data.searchClasses);
         setChannels(data.notifications);
       })
       .catch(() => {});
@@ -77,21 +74,6 @@ function SettingsPage() {
   }, [loadFeeds]);
 
   const update = (p: Partial<Prefs>) => setPrefs(savePrefs(p));
-
-  const saveSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingSearch(true);
-    try {
-      const { data } = await threatApi.saveDefaultSearch(search);
-      setSearch(data.defaultSearch);
-      setSavedSearch(data.defaultSearch);
-      toast.success("Default search saved");
-    } catch (err) {
-      toast.error(apiError(err, "Could not save the default search"));
-    } finally {
-      setSavingSearch(false);
-    }
-  };
 
   const toggleSound = (on: boolean) => {
     setSound(on);
@@ -191,30 +173,22 @@ function SettingsPage() {
 
         <Panel title="Mission defaults" subtitle="Used when a mission or image check starts">
           <div className="space-y-4">
-            <form className="space-y-1.5" onSubmit={saveSearch}>
-              <Label htmlFor="default-search">Default “look for” (all operators)</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="default-search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="rounded-xl"
-                  maxLength={500}
-                  placeholder="elephant, tiger, leopard"
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="rounded-xl"
-                  disabled={savingSearch || !search.trim() || search === savedSearch}
-                >
-                  <Save className="h-4 w-4" /> Save
-                </Button>
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">Detects only (fixed)</p>
+              <div className="flex flex-wrap gap-1.5">
+                {searched.map((c) => (
+                  <span
+                    key={c}
+                    className="rounded-full border border-border/70 px-2.5 py-0.5 text-sm"
+                  >
+                    {c}
+                  </span>
+                ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Comma separated. Admins only. YOLOE searches exactly these names.
+                Every mission and image check searches exactly these threat animals.
               </p>
-            </form>
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="scan-every">Scan interval (this device)</Label>
               <select
