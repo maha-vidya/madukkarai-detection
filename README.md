@@ -1,3 +1,62 @@
+# Madukkarai Animal Threat Watch
+
+Early-warning console for **elephant, tiger, leopard, gaur and wild-boar** sightings around Madukkarai
+(railway line and villages), built on the ASTROX platform. Detection uses **YOLOE** open-vocabulary
+models, so animals are found by name: no custom training is needed to add a new one.
+
+## What it does
+
+| Page | Purpose |
+|---|---|
+| **Dashboard** | Active alerts, 24 h / all-time counts, 7-day map, alerts per animal |
+| **Threat Detection** | Upload a camera / drone image; threats boxed by level, alert created automatically |
+| **Alerts** | Log with evidence photo, notification results, acknowledge + note |
+| **Threat Map** | Cameras and alerts on OpenStreetMap; active alerts pulse |
+| **Cameras** | Camera / patrol-point positions (click the map) |
+| **Threat Settings** | Animals, threat level, per-animal confidence, search names, look-alikes |
+
+Every page shows a **red alarm banner** while alerts are active, with a siren (Web Audio), toast and
+desktop notification for new ones.
+
+Default threat levels: elephant **critical** · tiger, leopard **high** · gaur, wild boar **medium**.
+
+### How detection works
+
+1. The backend sends YOLOE the threat names **plus harmless look-alikes** (cow, water buffalo, horse,
+   deer, dog, goat, person). Without look-alikes YOLOE forces buffalo and horses into "gaur".
+2. Each detection is mapped to its animal and must clear **that animal's** minimum confidence.
+3. Any threat → an alert (with the image kept as evidence) → notifications.
+
+Results on sample photos and tuning notes: [`ai-service-patch/README.md`](ai-service-patch/README.md).
+
+### Alert notifications (all optional, set in `backend/.env`)
+
+| Channel | Settings |
+|---|---|
+| Email | `SMTP_*`, `ALERT_EMAIL_TO` |
+| SMS (Twilio) | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`, `ALERT_SMS_TO` |
+| WhatsApp (Twilio) | same SID/token, `TWILIO_WHATSAPP_FROM`, `ALERT_WHATSAPP_TO` |
+
+`ALERT_NOTIFY_MIN_LEVEL` (default `high`) and `ALERT_COOLDOWN_MINUTES` (default 10, per animal and
+camera) stop alert floods. Every alert is still logged and shown on the dashboard.
+
+### Live cameras
+
+Cameras or the AI service can push detections to `POST /api/threat/ingest` with header
+`X-Ingest-Key: $INGEST_SECRET` and JSON `{ cameraId, detections: [{class, confidence, bbox}], imageBase64? }`.
+The same threat rules and notifications apply.
+
+### Setup in short
+
+1. AI service: apply [`ai-service-patch/`](ai-service-patch/README.md) to `astrox-ai-service-object-detection-cloud`.
+2. Backend: `cd backend && cp .env.example .env` (fill it in) `&& npm install && npm run create-admin && npm start`.
+3. Frontend: `cd frontend && npm install && npm run dev`.
+4. Cloud: see [`deploy/CLOUD_DEPLOYMENT.md`](deploy/CLOUD_DEPLOYMENT.md) (`docker compose up -d --build`).
+
+Tests: `cd backend && npm test` (threat rules against real YOLOE outputs, notification formatting).
+
+---
+
 # ASTROX Web Platform & Cloud Orchestration
 
 The **ASTROX Web Platform** constitutes the central operator command-and-control dashboard, application gateway, and cloud orchestration hub for the ASTROX aerial intelligence system.

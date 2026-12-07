@@ -1,0 +1,333 @@
+From 0d348f876dd9e8f946646cec9794895ec0013306 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 09:20:51 +0000
+Subject: [PATCH] feat: open-vocabulary YOLOE prompt detection on /detect
+
+- prompt_detector.py: lazily loaded, thread-safe YOLOE with text-embedding
+  cache; same detection shape as Detector.predict()
+- /detect accepts optional `prompt` and `conf` form fields; without a prompt
+  the trained model runs exactly as before. Response adds engine + prompt
+- /health reports YOLOE status
+- requirements: CLIP fork for YOLOE's text encoder; ignore downloaded encoder
+- README: usage and prompting tips measured on sample animal photos
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01H3Y4ak5HtMdQWGYsBt71mt
+---
+ .gitignore         |   2 +
+ README.md          |  25 +++++++++
+ app.py             |  48 ++++++++++++++--
+ prompt_detector.py | 135 +++++++++++++++++++++++++++++++++++++++++++++
+ requirements.txt   |   9 ++-
+ 5 files changed, 214 insertions(+), 5 deletions(-)
+ create mode 100644 prompt_detector.py
+
+diff --git a/.gitignore b/.gitignore
+index a6b7b41..09038ad 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -21,3 +21,5 @@ cameras.yaml
+ *.engine
+ *.pt
+ *.onnx
++# YOLOE text encoder, downloaded on first prompt request
++mobileclip*.ts
+diff --git a/README.md b/README.md
+index 9fd2812..910aacf 100644
+--- a/README.md
++++ b/README.md
+@@ -247,3 +247,28 @@ The camera manager can optionally publish raw camera streams over RTSP (default:
+ 
+ * **Platform Architecture:** [Mahavidyajp](https://github.com/Mahavidyajp)
+ * **Organization:** [AstroX Aerospace](https://www.astrox.co.in)
++
++---
++
++## Open-vocabulary prompt detection (YOLOE)
++
++`POST /detect` accepts two optional form fields:
++
++| Field | Example | Effect |
++|---|---|---|
++| `prompt` | `elephant, tiger, leopard, boar, gaur, cow, horse` | Detect exactly these objects with YOLOE instead of the trained model |
++| `conf` | `0.15` | Confidence floor for this request |
++
++Without `prompt`, `/detect` behaves exactly as before. The response gains `engine` (`"yoloe"` or `"default"`) and `prompt`.
++
++```bash
++curl -F file=@frame.jpg -F "prompt=elephant, leopard, boar" http://localhost:8000/detect
++```
++
++Settings: `YOLOE_ENABLED` (1), `YOLOE_WEIGHTS` (`yoloe-11s-seg.pt`), `YOLOE_CONF` (0.15), `YOLOE_IMGSZ` (640), `YOLOE_AGNOSTIC_NMS` (1).
++The model loads on the first prompt request and downloads the YOLOE weights plus the MobileCLIP text encoder (~570 MB) once.
++
++**Prompting tips (measured on sample photos):**
++- List harmless look-alikes too (`cow, water buffalo, horse, deer, dog, goat, person`). With only threat animals in the prompt, YOLOE forces buffalo and horses into "gaur".
++- Use `boar` rather than only `wild boar` (0.90 vs. mislabelled as gaur on `yoloe-11s`).
++- `yoloe-11l-seg.pt` is much stronger on elephant / leopard / tiger (0.93 / 0.53 / 0.62 vs. 0.70 / 0.16 / 0.46) but slower; test both on your own footage.
+diff --git a/app.py b/app.py
+index 6192518..4460cab 100644
+--- a/app.py
++++ b/app.py
+@@ -9,7 +9,7 @@ from typing import Optional
+ import cv2
+ import numpy as np
+ 
+-from fastapi import FastAPI, UploadFile, File, Query, WebSocket, WebSocketDisconnect
++from fastapi import FastAPI, UploadFile, File, Form, Query, WebSocket, WebSocketDisconnect
+ from fastapi.responses import FileResponse, JSONResponse
+ from fastapi.middleware.cors import CORSMiddleware
+ from pydantic import BaseModel
+@@ -17,6 +17,7 @@ from pydantic import BaseModel
+ from aiortc import RTCPeerConnection, RTCSessionDescription
+ 
+ from detector import Detector
++from prompt_detector import PromptDetector, parse_prompt, YOLOE_ENABLED, YOLOE_WEIGHTS
+ from video_detector import process_video
+ from camera import CameraManager, CameraError, CameraInfo, RTSPCameraSource, build_rtsp_url, upsert_rtsp_camera
+ from camera.base import _redact_credentials_in_text
+@@ -73,6 +74,10 @@ MODEL_PATH = os.getenv(
+ 
+ detector = Detector(MODEL_PATH)
+ 
++# Open-vocabulary YOLOE, used only when /detect receives a `prompt`.
++# Lazily loaded on first use (see prompt_detector.py).
++prompt_detector = PromptDetector() if YOLOE_ENABLED else None
++
+ 
+ # ============================================================
+ # DIRECTORIES
+@@ -106,7 +111,16 @@ def root():
+ 
+ @app.get("/health")
+ def health():
+-    return {"status": "healthy", "model": MODEL_PATH, "device": "Jetson"}
++    return {
++        "status": "healthy",
++        "model": MODEL_PATH,
++        "device": "Jetson",
++        "yoloe": {
++            "enabled": prompt_detector is not None,
++            "weights": YOLOE_WEIGHTS,
++            "loaded": bool(prompt_detector and prompt_detector.loaded),
++        },
++    }
+ 
+ 
+ # ============================================================
+@@ -132,13 +146,37 @@ def model_classes():
+ # ============================================================
+ 
+ @app.post("/detect")
+-async def detect(file: UploadFile = File(...)):
++async def detect(
++    file: UploadFile = File(...),
++    prompt: Optional[str] = Form(None),
++    conf: Optional[float] = Form(None),
++):
++    """
++    Without `prompt`: the trained model (unchanged behaviour).
++    With `prompt` ("elephant, leopard, wild boar"): open-vocabulary YOLOE
++    finds exactly those objects. Same response shape either way, plus
++    `engine` and `prompt` fields.
++    """
+     try:
+         print("===== IMAGE DETECTION =====")
+         image_bytes = await file.read()
+         print("Image Size:", len(image_bytes))
+ 
+-        result = detector.predict(image_bytes)
++        classes = parse_prompt(prompt)
++        if conf is not None and not 0.0 < conf <= 1.0:
++            return JSONResponse(status_code=400, content={"success": False, "error": "conf must be in (0, 1]."})
++
++        if classes:
++            if prompt_detector is None:
++                return JSONResponse(
++                    status_code=400,
++                    content={"success": False, "error": "Prompt detection (YOLOE) is disabled on this service."},
++                )
++            print("YOLOE prompt:", classes)
++            # Off the event loop: YOLOE inference (and first-use model load) is slow.
++            result = await asyncio.to_thread(prompt_detector.predict, image_bytes, classes, conf)
++        else:
++            result = detector.predict(image_bytes)
+ 
+         if not result.get("success"):
+             print(result)
+@@ -203,6 +241,8 @@ async def detect(file: UploadFile = File(...)):
+         response = {
+             "success": True,
+             "mode": "image",
++            "engine": "yoloe" if classes else "default",
++            "prompt": classes,
+             "objects_detected": len(detections),
+             "count": len(detections),
+             # Phase B: the frame the boxes are normalized against.
+diff --git a/prompt_detector.py b/prompt_detector.py
+new file mode 100644
+index 0000000..dcad49d
+--- /dev/null
++++ b/prompt_detector.py
+@@ -0,0 +1,135 @@
++"""
++Open-vocabulary ("detect anything you can name") inference with Ultralytics YOLOE.
++
++Used by POST /detect when the request carries a `prompt` form field, e.g.
++"elephant, leopard, tiger, wild boar, gaur". Without a prompt, /detect keeps
++using the regular trained model (Detector) exactly as before.
++
++Returns the SAME shape as Detector.predict(), so the /detect endpoint's
++annotation, bbox_norm and response code is shared unchanged:
++
++    {"success": True, "count": N,
++     "detections": [{"class", "class_id", "confidence", "bbox": [x1,y1,x2,y2]}]}
++
++Environment:
++    YOLOE_ENABLED   "1" (default) / "0" to switch the feature off
++    YOLOE_WEIGHTS   default "yoloe-11s-seg.pt" (m/l variants: more accurate, slower)
++    YOLOE_CONF      default 0.15 -- zero-shot scores run lower than a fine-tuned model
++    YOLOE_IMGSZ     default 640; raise (e.g. 1280) for small animals in high-altitude drone frames
++    YOLOE_AGNOSTIC_NMS  "1" (default): keep only the best label for overlapping boxes
++
++Notes:
++  - Loaded lazily on the first prompt request: no memory cost if unused.
++  - First use downloads the YOLOE weights and the MobileCLIP text encoder
++    (~570 MB) from GitHub releases; afterwards they are cached on disk.
++  - set_classes() mutates the model, so every call holds a lock. Text
++    embeddings are cached per class list, so repeated prompts are fast.
++"""
++
++from __future__ import annotations
++
++import os
++import threading
++from collections import OrderedDict
++
++import cv2
++import numpy as np
++
++YOLOE_ENABLED = os.getenv("YOLOE_ENABLED", "1") not in ("0", "false", "False", "")
++YOLOE_WEIGHTS = os.getenv("YOLOE_WEIGHTS", "yoloe-11s-seg.pt")
++YOLOE_CONF = float(os.getenv("YOLOE_CONF", "0.15"))
++YOLOE_IMGSZ = int(os.getenv("YOLOE_IMGSZ", "640"))
++# One label per physical object: without this an animal can come back as
++# BOTH "cow 0.80" and "elephant 0.38" (overlapping boxes, different names),
++# which for a threat system is a false alarm.
++YOLOE_AGNOSTIC_NMS = os.getenv("YOLOE_AGNOSTIC_NMS", "1") not in ("0", "false", "False", "")
++
++MAX_CLASSES = 20
++MAX_CLASS_LEN = 50
++
++
++def parse_prompt(raw: str | None) -> list[str]:
++    """'elephant, Leopard ,, elephant' -> ['elephant', 'Leopard'] (trimmed, de-duplicated, capped)."""
++    if not raw:
++        return []
++    seen: set[str] = set()
++    out: list[str] = []
++    for part in raw.split(","):
++        name = " ".join(part.split())[:MAX_CLASS_LEN]
++        if name and name.lower() not in seen:
++            seen.add(name.lower())
++            out.append(name)
++    return out[:MAX_CLASSES]
++
++
++class PromptDetector:
++    def __init__(self, weights: str = YOLOE_WEIGHTS, cache_size: int = 32):
++        self.weights = weights
++        self._model = None
++        self._lock = threading.Lock()
++        self._active: tuple[str, ...] | None = None
++        self._pe_cache: OrderedDict[tuple[str, ...], object] = OrderedDict()
++        self._cache_size = cache_size
++
++    @property
++    def loaded(self) -> bool:
++        return self._model is not None
++
++    def _load(self):
++        if self._model is None:
++            from ultralytics import YOLOE  # imported lazily: optional feature
++
++            print(f"Loading YOLOE open-vocabulary model ({self.weights})...")
++            self._model = YOLOE(self.weights)
++        return self._model
++
++    def _set_classes(self, model, classes: tuple[str, ...]) -> None:
++        if classes == self._active:
++            return
++        pe = self._pe_cache.get(classes)
++        if pe is None:
++            pe = model.get_text_pe(list(classes))
++            self._pe_cache[classes] = pe
++            if len(self._pe_cache) > self._cache_size:
++                self._pe_cache.popitem(last=False)
++        else:
++            self._pe_cache.move_to_end(classes)
++        model.set_classes(list(classes), pe)
++        self._active = classes
++
++    def predict_frame(self, image, classes: list[str], conf: float | None = None) -> dict:
++        if image is None:
++            return {"success": False, "count": 0, "detections": [], "error": "Invalid image/frame"}
++        if not classes:
++            return {"success": False, "count": 0, "detections": [], "error": "Empty prompt"}
++
++        with self._lock:
++            model = self._load()
++            self._set_classes(model, tuple(classes))
++            results = model.predict(
++                source=image,
++                conf=YOLOE_CONF if conf is None else conf,
++                imgsz=YOLOE_IMGSZ,
++                agnostic_nms=YOLOE_AGNOSTIC_NMS,
++                verbose=False,
++            )
++
++        detections = []
++        for r in results:
++            if r.boxes is None:
++                continue
++            names = r.names
++            for b in r.boxes:
++                class_id = int(b.cls.item())
++                detections.append({
++                    "class": names[class_id],
++                    "class_id": class_id,
++                    "confidence": round(float(b.conf.item()), 4),
++                    "bbox": [int(x) for x in b.xyxy[0].tolist()],
++                })
++
++        return {"success": True, "count": len(detections), "detections": detections}
++
++    def predict(self, image_bytes: bytes, classes: list[str], conf: float | None = None) -> dict:
++        image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
++        return self.predict_frame(image, classes, conf)
+diff --git a/requirements.txt b/requirements.txt
+index 8ac6215..5d8d2e2 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -15,10 +15,17 @@ python-multipart>=0.0.9      # multipart/form-data for UploadFile
+ pydantic>=2.6
+ PyYAML>=6.0                  # cameras.yaml / bytetrack.yaml
+ numpy>=1.24
+-ultralytics>=8.2            # YOLO + ByteTrack + TensorRT engine
++ultralytics>=8.3.130        # YOLO + ByteTrack + TensorRT engine; >=8.3.130 for YOLOE
+ ultralytics-thop>=2.0
+ aiortc>=1.9.0               # legacy WebRTC offer path (camera/webrtc.py)
+ 
++# Open-vocabulary prompt detection (YOLOE, prompt_detector.py).
++# YOLOE's text encoder needs Ultralytics' CLIP fork. On the Jetson, install
++# without pulling torch:  pip install --no-deps git+https://github.com/ultralytics/CLIP.git ftfy regex
++ftfy
++regex
++git+https://github.com/ultralytics/CLIP.git
++
+ # ------------------------------------------------------------
+ # NOT installed via pip — provided by JetPack or apt.
+ # Installing these from PyPI on the Jetson BREAKS the CUDA/TensorRT
+-- 
+2.43.0
+
