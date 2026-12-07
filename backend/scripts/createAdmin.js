@@ -1,5 +1,4 @@
 import dotenv from "dotenv";
-import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
 import connectDB from "../config/db.js";
@@ -7,38 +6,35 @@ import User from "../models/User.js";
 
 dotenv.config();
 
+// Reads ADMIN_EMAIL and ADMIN_PASSWORD from backend/.env (never hard-code them:
+// a password in the source is a password everyone with the code knows).
 const createAdmin = async () => {
-    try {
+    const email = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+    const password = String(process.env.ADMIN_PASSWORD || "");
 
+    if (!email || !password) {
+        console.error("Set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env first.");
+        process.exit(1);
+    }
+    if (password.length < 10) {
+        console.error("ADMIN_PASSWORD must be at least 10 characters.");
+        process.exit(1);
+    }
+
+    try {
         await connectDB();
 
-        const existingUser = await User.findOne({
-            email: "mahavidyajp@gmail.com"
-        });
-
-        if (existingUser) {
-            console.log("✅ Admin already exists");
-            process.exit();
+        if (await User.findOne({ email })) {
+            console.log(`✅ Admin ${email} already exists`);
+            process.exit(0);
         }
 
-        const hashedPassword = await bcrypt.hash("Admin@123", 10);
-
-        await User.create({
-            email: "mahavidyajp@gmail.com",
-            password: hashedPassword,
-            role: "admin"
-        });
-
-        console.log("✅ Admin Created Successfully");
-
-        process.exit();
-
+        await User.create({ email, password: await bcrypt.hash(password, 10), role: "admin" });
+        console.log(`✅ Admin ${email} created`);
+        process.exit(0);
     } catch (error) {
-
-        console.log(error);
-
+        console.error(error);
         process.exit(1);
-
     }
 };
 
