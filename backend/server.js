@@ -14,6 +14,8 @@ import threatRoutes from "./routes/threat.routes.js";
 import alertRoutes from "./routes/alert.routes.js";
 import cameraRoutes from "./routes/camera.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+import streamRoutes from "./routes/stream.routes.js";
+import { ensureDronePath } from "./services/stream.service.js";
 
 // =======================
 // Load Environment Variables
@@ -26,6 +28,11 @@ dotenv.config();
 // =======================
 
 connectDB();
+
+// Give MediaMTX the saved drone camera address (best effort; also re-checked on use).
+mongoose.connection.on("connected", () => {
+    ensureDronePath().catch(() => {});
+});
 
 // =======================
 // Create Express App
@@ -69,6 +76,8 @@ app.use("/api/alerts", alertRoutes);
 app.use("/api/cameras", cameraRoutes);
 
 app.use("/api/health", healthRoutes);
+
+app.use("/api/stream", streamRoutes);
 
 // =======================
 // Home Route

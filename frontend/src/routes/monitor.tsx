@@ -5,7 +5,9 @@ import {
   Camera as CameraIcon,
   Film,
   Pause,
+  Plane,
   Play,
+  Save,
   ScanSearch,
   ShieldCheck,
   Siren,
@@ -22,13 +24,16 @@ import {
   apiError,
   cameraApi,
   threatApi,
+  streamApi,
   type Camera,
+  type StreamFeed,
   type ThreatDetectResponse,
   type ThreatLevel,
 } from "@/api/threat";
 import { LevelBadge } from "@/components/threat/LevelBadge";
 import { notifyAlertsChanged } from "@/components/threat/AlertWatcher";
 import { drawDetections } from "@/lib/draw-detections";
+import { connectWhep } from "@/lib/whep";
 import { LEVEL_COLOR, countsText } from "@/lib/threat-ui";
 
 export const Route = createFileRoute("/monitor")({
@@ -45,7 +50,7 @@ export const Route = createFileRoute("/monitor")({
   component: MonitorPage,
 });
 
-type Source = "live" | "file";
+type Source = "drone" | "live" | "file";
 const INTERVALS = [1, 2, 5, 10] as const;
 const MAX_FRAME_WIDTH = 1280; // frames are downscaled before upload
 const NO_CAMERA = "";
@@ -65,6 +70,24 @@ interface FrameResult {
   at: number;
 }
 
+/** Resolve once the video shows a frame; reject after `ms`. */
+const waitForFrames = (v: HTMLVideoElement, ms: number) =>
+  new Promise<void>((resolve, reject) => {
+    if (v.readyState >= 2 && v.videoWidth) return resolve();
+    const done = () => {
+      window.clearTimeout(timer);
+      v.removeEventListener("loadeddata", done);
+      resolve();
+    };
+    const timer = window.setTimeout(() => {
+      v.removeEventListener("loadeddata", done);
+      reject(
+        new Error("Connected, but no video arrived. Check the drone camera and UDP port 8189."),
+      );
+    }, ms);
+    v.addEventListener("loadeddata", done);
+  });
+
 const fmtTime = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -72,9 +95,15 @@ function MonitorPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
   const busyRef = useRef(false);
 
-  const [source, setSource] = useState<Source>("live");
+  const [source, setSource] = useState<Source>("drone");
+  const [feed, setFeed] = useState<"drone" | "push">("drone");
+  const [feeds, setFeeds] = useState<StreamFeed[]>([]);
+  const [mediamtx, setMediamtx] = useState<"online" | "offline" | null>(null);
+  const [droneUrl, setDroneUrl] = useState("");
+  const [connecting, setConnecting] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -118,6 +147,8 @@ function MonitorPage() {
   const stopStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    pcRef.current?.close();
+    pcRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setStreaming(false);
   }, []);
@@ -158,10 +189,57 @@ function MonitorPage() {
     }
   };
 
+  const loadFeeds = useCallback(async () => {
+    try {
+      const { data } = await streamApi.feeds();
+      setFeeds(data.feeds);
+      setMediamtx(data.mediamtx);
+      setDroneUrl(data.droneUrl);
+    } catch {
+      setMediamtx(null);
+    }
+  }, []);
+
+  // Feed status (is video arriving?) while the Drone tab is open.
+  useEffect(() => {
+    if (source !== "drone") return;
+    void loadFeeds();
+    const id = window.setInterval(loadFeeds, 5000);
+    return () => window.clearInterval(id);
+  }, [source, loadFeeds]);
+
+  const startDrone = async () => {
+    setConnecting(true);
+    try {
+      stopStream();
+      const { pc, stream } = await connectWhep(streamApi.whepUrl(feed), () => {
+        setScanning(false);
+        stopStream();
+        setLast(null);
+        toast.error("Drone video connection lost");
+      });
+      pcRef.current = pc;
+      streamRef.current = stream;
+      const v = videoRef.current;
+      if (v) {
+        v.srcObject = stream;
+        void v.play().catch(() => {});
+        await waitForFrames(v, 15000);
+      }
+      setStreaming(true);
+      setLast(null);
+    } catch (e) {
+      stopStream();
+      toast.error((e as Error).message || "Could not connect to the drone video");
+    } finally {
+      setConnecting(false);
+    }
+  };
+
   const switchSource = (s: Source) => {
     setScanning(false);
     setLast(null);
-    if (s === "file") stopStream();
+    stopStream();
     setSource(s);
   };
 
@@ -276,7 +354,7 @@ function MonitorPage() {
     return () => window.removeEventListener("resize", draw);
   }, [last]);
 
-  const ready = source === "live" ? streaming : Boolean(file);
+  const ready = source === "file" ? Boolean(file) : streaming;
   const threat = last?.data.threat ?? null;
 
   return (
@@ -341,9 +419,12 @@ function MonitorPage() {
         <Panel
           title={
             <Tabs value={source} onValueChange={(v) => switchSource(v as Source)}>
-              <TabsList className="rounded-xl">
+              <TabsList className="h-auto flex-wrap justify-start rounded-xl">
+                <TabsTrigger value="drone">
+                  <Plane className="mr-1.5 h-4 w-4" /> Drone
+                </TabsTrigger>
                 <TabsTrigger value="live">
-                  <CameraIcon className="mr-1.5 h-4 w-4" /> Live feed
+                  <CameraIcon className="mr-1.5 h-4 w-4" /> Webcam
                 </TabsTrigger>
                 <TabsTrigger value="file">
                   <Film className="mr-1.5 h-4 w-4" /> Video file
@@ -406,6 +487,72 @@ function MonitorPage() {
             </div>
           )}
 
+          {source === "drone" && (
+            <div className="mb-3 space-y-3">
+              {mediamtx === "offline" && (
+                <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  The video server (MediaMTX) is not running. Start it — see README, “Drone video”.
+                </p>
+              )}
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Label htmlFor="feed" className="block">
+                    Feed
+                  </Label>
+                  <select
+                    id="feed"
+                    value={feed}
+                    onChange={(e) => setFeed(e.target.value as "drone" | "push")}
+                    disabled={streaming || connecting}
+                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                  >
+                    {feeds.map((f) => (
+                      <option key={f.name} value={f.name}>
+                        {f.label}
+                        {f.ready ? " — video arriving" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {streaming ? (
+                  <Button
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => {
+                      setScanning(false);
+                      stopStream();
+                      setLast(null);
+                    }}
+                  >
+                    <Square className="h-4 w-4" /> Disconnect
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={startDrone}
+                    disabled={connecting || mediamtx === "offline"}
+                  >
+                    <Play className="h-4 w-4" /> {connecting ? "Connecting…" : "Connect"}
+                  </Button>
+                )}
+              </div>
+              {feed === "drone" ? (
+                <DroneAddress current={droneUrl} onSaved={loadFeeds} disabled={streaming} />
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  In the drone app’s RTMP live-stream setting, enter{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono">
+                    rtmp://
+                    {typeof window === "undefined" ? "<this-computer>" : window.location.hostname}
+                    :1935/push
+                  </code>{" "}
+                  (use this computer’s LAN IP), start streaming, then press Connect.
+                </p>
+              )}
+            </div>
+          )}
+
           {source === "file" && !file && (
             <UploadZone accept="video/*" hint="MP4, WEBM or MOV from the drone" onFile={pickFile} />
           )}
@@ -426,9 +573,13 @@ function MonitorPage() {
               className="block h-auto w-full"
             />
             <canvas ref={overlayRef} className="pointer-events-none absolute top-0 left-0" />
-            {source === "live" && !streaming && (
+            {source !== "file" && !streaming && (
               <div className="absolute inset-0 grid min-h-48 place-items-center text-sm text-white/70">
-                Camera off — press “Start camera”
+                {source === "drone"
+                  ? connecting
+                    ? "Connecting to the drone video…"
+                    : "Not connected — press “Connect”"
+                  : "Camera off — press “Start camera”"}
               </div>
             )}
           </div>
@@ -525,5 +676,68 @@ function MonitorPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The drone / gimbal camera's RTSP address (saved on the server, admin only). */
+function DroneAddress({
+  current,
+  onSaved,
+  disabled,
+}: {
+  current: string;
+  onSaved: () => void;
+  disabled: boolean;
+}) {
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const { data } = await streamApi.setDroneUrl(value);
+      toast.success(data.droneUrl ? "Drone camera address saved" : "Drone camera address cleared");
+      if (data.warning) toast.warning(data.warning);
+      setValue("");
+      onSaved();
+    } catch (err) {
+      toast.error(apiError(err, "Could not save the address"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={save} className="space-y-1.5">
+      <Label htmlFor="drone-url" className="block">
+        Drone camera address{" "}
+        <span className="font-normal text-muted-foreground">
+          {current ? `— now ${current}` : "— not set"}
+        </span>
+      </Label>
+      <div className="flex gap-2">
+        <Input
+          id="drone-url"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="rtsp://192.168.144.25:8554/main.264"
+          className="rounded-xl font-mono text-xs"
+          disabled={disabled}
+        />
+        <Button
+          type="submit"
+          variant="outline"
+          className="rounded-xl"
+          disabled={disabled || saving || !value.trim()}
+        >
+          <Save className="h-4 w-4" /> Save
+        </Button>
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        The RTSP address from the drone / gimbal camera’s manual. The computer must be on the
+        drone’s network (e.g. the controller’s Wi-Fi or Ethernet).
+      </p>
+    </form>
   );
 }

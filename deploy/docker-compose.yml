@@ -29,11 +29,33 @@ services:
     environment:
       - PORT=5000
       - NODE_ENV=production
+      - MEDIAMTX_API_URL=http://mediamtx:9997
+      - MEDIAMTX_WHEP_URL=http://mediamtx:8889
     depends_on:
       - mongodb
+      - mediamtx
     volumes:
       # Alert evidence photos live in uploads/alerts: keep them across restarts.
       - backend_uploads:/app/uploads
+    networks:
+      - astrox-net
+
+  # Drone video: pulls the drone camera's RTSP (address set in the app) or accepts
+  # an RTMP push on /push, and serves it to browsers over WebRTC. The backend
+  # proxies the WebRTC handshake (login required); video packets use UDP 8189.
+  mediamtx:
+    image: bluenviron/mediamtx:1
+    container_name: astrox-mediamtx
+    restart: unless-stopped
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    environment:
+      # Public / LAN IP of this server so browsers can reach the video (UDP 8189).
+      - MTX_WEBRTCADDITIONALHOSTS=${PUBLIC_HOST:-127.0.0.1}
+    ports:
+      - "8189:8189/udp"   # WebRTC video to browsers
+      - "1935:1935"       # RTMP push from a drone app (keep to your LAN/firewall)
+      - "8554:8554"       # RTSP (optional)
     networks:
       - astrox-net
 

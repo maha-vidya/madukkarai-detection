@@ -186,3 +186,25 @@ export const cameraApi = {
     api.put<{ camera: Camera }>(`/cameras/${id}`, c, { headers: auth() }),
   remove: (id: string) => api.delete(`/cameras/${id}`, { headers: auth() }),
 };
+
+export interface StreamFeed {
+  name: "drone" | "push";
+  label: string;
+  ready: boolean;
+  readers: number;
+}
+
+export const streamApi = {
+  feeds: () =>
+    api.get<{
+      mediamtx: "online" | "offline";
+      feeds: StreamFeed[];
+      droneUrl: string;
+      pushPath: string;
+    }>("/stream/feeds", { headers: auth() }),
+  setDroneUrl: (url: string) =>
+    api.put<{ droneUrl: string; warning?: string }>("/stream/drone", { url }, { headers: auth() }),
+  /** URL for the WHEP handshake (POST SDP offer, get SDP answer). */
+  whepUrl: (feed: string) =>
+    `${String(api.defaults.baseURL).replace(/\/+$/, "")}/stream/whep/${encodeURIComponent(feed)}`,
+};

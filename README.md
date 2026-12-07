@@ -10,7 +10,7 @@ Early-warning console for **elephant, tiger, leopard, gaur and wild-boar** sight
 |---|---|
 | **Dashboard** (`/`) | Active alerts, counts, 7-day map of alerts and cameras, recent alerts, alerts per animal |
 | **Detect (image)** (`/detect`) | Type the classes, upload a photo; threat animals boxed by level, alert logged |
-| **Live & Video** (`/monitor`) | Scan a **live feed** (webcam, or the drone's video through an HDMI/USB capture device) or a **recorded video file** every 1–10 s. Sightings list; click one to jump to that moment in the video |
+| **Live & Video** (`/monitor`) | Scan the **drone's live video** (RTSP from the drone / gimbal camera, or an RTMP push from the drone app), a **webcam / HDMI-USB capture**, or a **recorded video file** every 1–10 s. Sightings list; in a video, click one to jump to that moment |
 | **Alerts & Cameras** (`/alerts`) | Tabs: alert log (evidence photo, notification results, acknowledge + note) · cameras (click the map to place) · threat levels, per-animal confidence and alert channels |
 | **Settings** (`/settings`) | Login email, password, display name, and live status of server / database / AI service |
 
@@ -36,7 +36,7 @@ get their own name and no alarm. Measurements: [`ai-service-patch/README.md`](ai
 
 ## Run it locally (Ubuntu)
 
-You need four things running: **MongoDB**, the **AI service**, the **backend** and the **frontend**.
+You need four things running: **MongoDB**, the **AI service**, the **backend** and the **frontend** (plus **MediaMTX** for drone video, see below).
 
 1. **MongoDB** (Docker):
    ```bash
@@ -62,6 +62,32 @@ hanging; it reconnects by itself once MongoDB starts.
 
 Tests: `cd backend && npm test` (threat rules against real YOLOE outputs, notification formatting).
 
+## Drone video
+
+```
+drone / gimbal camera --RTSP--> MediaMTX --WebRTC--> browser --frame every N s--> backend --> YOLOE
+drone app (DJI etc.) --RTMP push--/
+```
+
+1. Start MediaMTX (from the project folder):
+   ```bash
+   sudo docker run -d --name mediamtx --restart unless-stopped \
+     -v "$PWD/deploy/mediamtx.yml:/mediamtx.yml:ro" \
+     -p 127.0.0.1:9997:9997 -p 127.0.0.1:8889:8889 -p 8189:8189/udp -p 1935:1935 -p 8554:8554 \
+     bluenviron/mediamtx:1
+   ```
+2. Put the computer on the drone's network (controller Wi-Fi / Ethernet).
+3. **Live & Video → Drone**:
+   - *Drone camera (RTSP)*: enter the camera's RTSP address (from its manual, e.g.
+     `rtsp://192.168.144.25:8554/main.264`), Save, Connect.
+   - *Pushed stream (RTMP)*: in the drone app's RTMP live-stream setting enter
+     `rtmp://<this-computer-LAN-IP>:1935/push`, start streaming, Connect.
+4. Pick the camera/location (for the map pin), press **Start scanning**.
+
+The top-bar status and error messages say which part is missing (MediaMTX not running, no video
+from the drone, nothing pushed yet). Viewing from another computer: add this computer's LAN IP to
+`webrtcAdditionalHosts` in `deploy/mediamtx.yml`. Docker Compose (`deploy/`) includes MediaMTX.
+
 ## Configuration (`backend/.env`)
 
 | Variable | Meaning |
@@ -76,6 +102,7 @@ Tests: `cd backend && npm test` (threat rules against real YOLOE outputs, notifi
 | `SMTP_*`, `ALERT_EMAIL_TO` | Email alerts |
 | `TWILIO_*`, `ALERT_SMS_TO`, `ALERT_WHATSAPP_TO` | SMS and WhatsApp alerts (Twilio) |
 | `INGEST_SECRET` | Key for `POST /api/threat/ingest` (cameras pushing detections directly) |
+| `MEDIAMTX_API_URL`, `MEDIAMTX_WHEP_URL` | MediaMTX control API and WebRTC (defaults `http://127.0.0.1:9997`, `:8889`) |
 
 ## API
 
@@ -87,6 +114,7 @@ Tests: `cd backend && npm test` (threat rules against real YOLOE outputs, notifi
 | `GET/PUT /api/threat/config` | Threat animals, levels, confidence (PUT: admin) |
 | `GET /api/alerts` · `/stats` · `/:id/image` · `PATCH /:id/acknowledge` · `POST /acknowledge-all` | Alert log |
 | `GET/POST/PUT/DELETE /api/cameras` | Camera positions (changes: admin) |
+| `GET /api/stream/feeds` · `PUT /api/stream/drone` · `POST /api/stream/whep/:feed` | Drone feeds: status, camera address (admin), WebRTC handshake (SDP) |
 | `GET /api/health` | Server, database and AI service status |
 
 ## Cloud deployment

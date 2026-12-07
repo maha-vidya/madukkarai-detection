@@ -1,0 +1,55 @@
+# MediaMTX: brings the drone video to the browser (WebRTC / WHEP).
+#
+#   drone  <- pulled from the drone / gimbal camera's RTSP address. The address is
+#             set in the app (Live & Video -> Drone -> Drone camera address); the
+#             backend applies it here through the API below.
+#   push   <- for controllers that can only PUSH video (e.g. RTMP live streaming
+#             in a DJI app): rtmp://<this-computer-ip>:1935/push
+#
+# The browser never talks to MediaMTX directly for signalling: the backend proxies
+# WHEP (POST /api/stream/whep/<path>) and checks the user's login first.
+
+logLevel: info
+
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+rtmp: yes
+rtmpAddress: :1935
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcEncryption: no
+# Video packets go to the browser over this UDP port: publish/open it.
+webrtcLocalUDPAddress: :8189
+# Add this computer's LAN IP here (or env MTX_WEBRTCADDITIONALHOSTS) when the
+# browser runs on another machine.
+webrtcAdditionalHosts: [127.0.0.1, localhost]
+
+hls: no
+srt: no
+
+# Control API, used only by the backend. Publish it on 127.0.0.1 only.
+api: yes
+apiAddress: :9997
+
+authInternalUsers:
+  # Anyone who can reach the ports may publish to "push" and read both feeds.
+  # The read side is gated by the backend login (WHEP proxy); keep 8554/1935
+  # off the internet (LAN / firewall).
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+        path: push
+      - action: read
+      - action: playback
+      - action: api
+
+paths:
+  drone:
+    source: publisher
+  push:
+    source: publisher
