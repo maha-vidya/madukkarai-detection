@@ -13,7 +13,6 @@ export interface ThreatDef {
 
 export interface ThreatConfig {
   threats: ThreatDef[];
-  lookalikes: string[];
 }
 
 export interface NotificationChannels {
@@ -108,23 +107,24 @@ export const apiError = (e: unknown, fallback = "Request failed") =>
   (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
 
 export const threatApi = {
-  detect: (file: File, opts: { cameraId?: string; extra?: string } = {}) => {
+  /** `classes`: exactly what YOLOE should search ("elephant, tiger"). Empty = standard model. */
+  detect: (file: File, opts: { cameraId?: string; classes?: string } = {}) => {
     const form = new FormData();
     form.append("file", file);
     if (opts.cameraId) form.append("cameraId", opts.cameraId);
-    if (opts.extra?.trim()) form.append("extra", opts.extra.trim());
+    if (opts.classes?.trim()) form.append("classes", opts.classes.trim());
     return api.post<ThreatDetectResponse>("/threat/detect", form, {
       headers: { ...auth(), "Content-Type": "multipart/form-data" },
       timeout: 130000, // the first YOLOE call loads the model
     });
   },
   getConfig: () =>
-    api.get<{ config: ThreatConfig; levels: ThreatLevel[]; notifications: NotificationChannels }>(
-      "/threat/config",
-      {
-        headers: auth(),
-      },
-    ),
+    api.get<{
+      config: ThreatConfig;
+      levels: ThreatLevel[];
+      notifications: NotificationChannels;
+      defaultSearch: string;
+    }>("/threat/config", { headers: auth() }),
   saveConfig: (config: ThreatConfig) =>
     api.put<{ config: ThreatConfig; warning?: string }>("/threat/config", config, {
       headers: auth(),

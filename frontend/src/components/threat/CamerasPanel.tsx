@@ -1,27 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MapPin, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { Panel, PageHeader } from "@/components/ui-kit/Panel";
+import { Panel } from "@/components/ui-kit/Panel";
+import { TabToolbar } from "@/components/threat/TabToolbar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { apiError, cameraApi, type Camera, type LatLng } from "@/api/threat";
 import { ThreatMap } from "@/components/threat/ThreatMap";
-
-export const Route = createFileRoute("/cameras")({
-  head: () => ({
-    meta: [
-      { title: "Cameras | Madukkarai Animal Threat Watch" },
-      {
-        name: "description",
-        content: "Manage camera and drone positions used for alert locations.",
-      },
-    ],
-  }),
-  component: CamerasPage,
-});
 
 type Draft = Omit<Camera, "_id"> & { _id?: string };
 
@@ -33,7 +20,7 @@ const blank = (loc: LatLng): Draft => ({
   active: true,
 });
 
-function CamerasPage() {
+export function CamerasPanel() {
   const [cameras, setCameras] = useState<Camera[]>([]);
   const [center, setCenter] = useState<LatLng | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -89,8 +76,7 @@ function CamerasPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Cameras"
+      <TabToolbar
         description="Where each camera or drone patrol point is. Alerts from a camera are pinned at its location."
         actions={
           <Button
@@ -102,7 +88,7 @@ function CamerasPage() {
           </Button>
         }
       />
-      <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[3fr_2fr]">
         <Panel
           title={draft ? "Click the map to set the camera position" : "Map"}
           subtitle={draft ? `${draft.location.lat}, ${draft.location.lng}` : undefined}

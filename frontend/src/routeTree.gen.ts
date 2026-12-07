@@ -12,18 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertsRouteImport } from './routes/alerts'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
-import { Route as CamerasRouteImport } from './routes/cameras'
-import { Route as DroneMonitoringRouteImport } from './routes/drone-monitoring'
-import { Route as HelpRouteImport } from './routes/help'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as ImageDetectionRouteImport } from './routes/image-detection'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as SavedResultsRouteImport } from './routes/saved-results'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as ThreatDetectionRouteImport } from './routes/threat-detection'
 import { Route as ThreatMapRouteImport } from './routes/threat-map'
-import { Route as ThreatSettingsRouteImport } from './routes/threat-settings'
 import { Route as VideoDetectionRouteImport } from './routes/video-detection'
 import { Route as WebcamRouteImport } from './routes/webcam'
 
@@ -40,21 +34,6 @@ const AlertsRoute = AlertsRouteImport.update({
 const AnalyticsRoute = AnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CamerasRoute = CamerasRouteImport.update({
-  id: '/cameras',
-  path: '/cameras',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DroneMonitoringRoute = DroneMonitoringRouteImport.update({
-  id: '/drone-monitoring',
-  path: '/drone-monitoring',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HelpRoute = HelpRouteImport.update({
-  id: '/help',
-  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoryRoute = HistoryRouteImport.update({
@@ -77,29 +56,14 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SavedResultsRoute = SavedResultsRouteImport.update({
-  id: '/saved-results',
-  path: '/saved-results',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ThreatDetectionRoute = ThreatDetectionRouteImport.update({
-  id: '/threat-detection',
-  path: '/threat-detection',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ThreatMapRoute = ThreatMapRouteImport.update({
   id: '/threat-map',
   path: '/threat-map',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ThreatSettingsRoute = ThreatSettingsRouteImport.update({
-  id: '/threat-settings',
-  path: '/threat-settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VideoDetectionRoute = VideoDetectionRouteImport.update({
@@ -117,18 +81,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
-  '/cameras': typeof CamerasRoute
-  '/drone-monitoring': typeof DroneMonitoringRoute
-  '/help': typeof HelpRoute
   '/history': typeof HistoryRoute
   '/image-detection': typeof ImageDetectionRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
-  '/saved-results': typeof SavedResultsRoute
   '/settings': typeof SettingsRoute
-  '/threat-detection': typeof ThreatDetectionRoute
   '/threat-map': typeof ThreatMapRoute
-  '/threat-settings': typeof ThreatSettingsRoute
   '/video-detection': typeof VideoDetectionRoute
   '/webcam': typeof WebcamRoute
 }
@@ -136,18 +94,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
-  '/cameras': typeof CamerasRoute
-  '/drone-monitoring': typeof DroneMonitoringRoute
-  '/help': typeof HelpRoute
   '/history': typeof HistoryRoute
   '/image-detection': typeof ImageDetectionRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
-  '/saved-results': typeof SavedResultsRoute
   '/settings': typeof SettingsRoute
-  '/threat-detection': typeof ThreatDetectionRoute
   '/threat-map': typeof ThreatMapRoute
-  '/threat-settings': typeof ThreatSettingsRoute
   '/video-detection': typeof VideoDetectionRoute
   '/webcam': typeof WebcamRoute
 }
@@ -156,18 +108,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
   '/analytics': typeof AnalyticsRoute
-  '/cameras': typeof CamerasRoute
-  '/drone-monitoring': typeof DroneMonitoringRoute
-  '/help': typeof HelpRoute
   '/history': typeof HistoryRoute
   '/image-detection': typeof ImageDetectionRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
-  '/saved-results': typeof SavedResultsRoute
   '/settings': typeof SettingsRoute
-  '/threat-detection': typeof ThreatDetectionRoute
   '/threat-map': typeof ThreatMapRoute
-  '/threat-settings': typeof ThreatSettingsRoute
   '/video-detection': typeof VideoDetectionRoute
   '/webcam': typeof WebcamRoute
 }
@@ -177,18 +123,12 @@ export interface FileRouteTypes {
     | '/'
     | '/alerts'
     | '/analytics'
-    | '/cameras'
-    | '/drone-monitoring'
-    | '/help'
     | '/history'
     | '/image-detection'
     | '/login'
     | '/profile'
-    | '/saved-results'
     | '/settings'
-    | '/threat-detection'
     | '/threat-map'
-    | '/threat-settings'
     | '/video-detection'
     | '/webcam'
   fileRoutesByTo: FileRoutesByTo
@@ -196,18 +136,12 @@ export interface FileRouteTypes {
     | '/'
     | '/alerts'
     | '/analytics'
-    | '/cameras'
-    | '/drone-monitoring'
-    | '/help'
     | '/history'
     | '/image-detection'
     | '/login'
     | '/profile'
-    | '/saved-results'
     | '/settings'
-    | '/threat-detection'
     | '/threat-map'
-    | '/threat-settings'
     | '/video-detection'
     | '/webcam'
   id:
@@ -215,18 +149,12 @@ export interface FileRouteTypes {
     | '/'
     | '/alerts'
     | '/analytics'
-    | '/cameras'
-    | '/drone-monitoring'
-    | '/help'
     | '/history'
     | '/image-detection'
     | '/login'
     | '/profile'
-    | '/saved-results'
     | '/settings'
-    | '/threat-detection'
     | '/threat-map'
-    | '/threat-settings'
     | '/video-detection'
     | '/webcam'
   fileRoutesById: FileRoutesById
@@ -235,18 +163,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlertsRoute: typeof AlertsRoute
   AnalyticsRoute: typeof AnalyticsRoute
-  CamerasRoute: typeof CamerasRoute
-  DroneMonitoringRoute: typeof DroneMonitoringRoute
-  HelpRoute: typeof HelpRoute
   HistoryRoute: typeof HistoryRoute
   ImageDetectionRoute: typeof ImageDetectionRoute
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
-  SavedResultsRoute: typeof SavedResultsRoute
   SettingsRoute: typeof SettingsRoute
-  ThreatDetectionRoute: typeof ThreatDetectionRoute
   ThreatMapRoute: typeof ThreatMapRoute
-  ThreatSettingsRoute: typeof ThreatSettingsRoute
   VideoDetectionRoute: typeof VideoDetectionRoute
   WebcamRoute: typeof WebcamRoute
 }
@@ -272,27 +194,6 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AnalyticsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cameras': {
-      id: '/cameras'
-      path: '/cameras'
-      fullPath: '/cameras'
-      preLoaderRoute: typeof CamerasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/drone-monitoring': {
-      id: '/drone-monitoring'
-      path: '/drone-monitoring'
-      fullPath: '/drone-monitoring'
-      preLoaderRoute: typeof DroneMonitoringRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/help': {
-      id: '/help'
-      path: '/help'
-      fullPath: '/help'
-      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/history': {
@@ -323,13 +224,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/saved-results': {
-      id: '/saved-results'
-      path: '/saved-results'
-      fullPath: '/saved-results'
-      preLoaderRoute: typeof SavedResultsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -337,25 +231,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/threat-detection': {
-      id: '/threat-detection'
-      path: '/threat-detection'
-      fullPath: '/threat-detection'
-      preLoaderRoute: typeof ThreatDetectionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/threat-map': {
       id: '/threat-map'
       path: '/threat-map'
       fullPath: '/threat-map'
       preLoaderRoute: typeof ThreatMapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/threat-settings': {
-      id: '/threat-settings'
-      path: '/threat-settings'
-      fullPath: '/threat-settings'
-      preLoaderRoute: typeof ThreatSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/video-detection': {
@@ -379,18 +259,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlertsRoute: AlertsRoute,
   AnalyticsRoute: AnalyticsRoute,
-  CamerasRoute: CamerasRoute,
-  DroneMonitoringRoute: DroneMonitoringRoute,
-  HelpRoute: HelpRoute,
   HistoryRoute: HistoryRoute,
   ImageDetectionRoute: ImageDetectionRoute,
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,
-  SavedResultsRoute: SavedResultsRoute,
   SettingsRoute: SettingsRoute,
-  ThreatDetectionRoute: ThreatDetectionRoute,
   ThreatMapRoute: ThreatMapRoute,
-  ThreatSettingsRoute: ThreatSettingsRoute,
   VideoDetectionRoute: VideoDetectionRoute,
   WebcamRoute: WebcamRoute,
 }

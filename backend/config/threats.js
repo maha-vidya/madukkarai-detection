@@ -1,15 +1,13 @@
 // ============================================================
-// Madukkarai animal-threat defaults.
+// Madukkarai animal-threat rules.
 //
-// prompts:       names sent to YOLOE. Several names per animal help: e.g.
-//                "boar" scored 0.90 on a wild-boar photo where "wild boar"
-//                alone was mislabelled as gaur.
-// minConfidence: per-animal alert floor, tuned on sample photos (see
-//                ai-service-patch/README.md). Zero-shot scores vary a lot
-//                per animal, so one global threshold does not work.
-// LOOKALIKES:    harmless animals also sent to YOLOE so they get their own
-//                label instead of being forced into the nearest threat
-//                (without them buffalo / horses came back as "gaur").
+// YOLOE searches ONLY the classes the operator types. These rules decide
+// which of the found classes raise an alarm:
+//
+// prompts:       class names that count as this animal (e.g. typing
+//                "boar" or "wild boar" both mean the wild-boar threat).
+// minConfidence: per-animal alarm floor. Zero-shot scores vary a lot per
+//                animal, so one global threshold does not work.
 //
 // Admins can change all of this at runtime: PUT /api/threat/config.
 // ============================================================
@@ -26,9 +24,10 @@ export const DEFAULT_THREATS = [
     { key: "wild_boar", label: "Wild boar", level: "medium", minConfidence: 0.35, prompts: ["wild boar", "boar", "hog"] }
 ];
 
-export const DEFAULT_LOOKALIKES = ["cow", "water buffalo", "horse", "deer", "dog", "goat", "person"];
-
 // The AI service accepts at most 20 class names per request.
+// Default text in the Detect page's class box.
+export const DEFAULT_SEARCH = "elephant, tiger, leopard, gaur, wild boar";
+
 export const MAX_PROMPT_CLASSES = 20;
 
 // Default map centre: Madukkarai, Coimbatore district, Tamil Nadu.

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   Check,
@@ -12,6 +12,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, PageHeader } from "@/components/ui-kit/Panel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabToolbar } from "@/components/threat/TabToolbar";
+import { CamerasPanel } from "@/components/threat/CamerasPanel";
+import { ThreatSettingsPanel } from "@/components/threat/ThreatSettingsPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { alertApi, apiError, type AlertNotification, type ThreatAlert } from "@/api/threat";
@@ -24,20 +28,61 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/alerts")({
   head: () => ({
     meta: [
-      { title: "Alerts | Madukkarai Animal Threat Watch" },
+      { title: "Alerts & Cameras | Madukkarai Animal Threat Watch" },
       {
         name: "description",
-        content: "Log of animal-threat alerts with evidence photos and acknowledgement.",
+        content: "Alert log, camera locations, threat levels and notification channels.",
       },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab } =>
+    TABS.includes(s.tab as Tab) ? { tab: s.tab as Tab } : {},
   component: AlertsPage,
 });
+
+const TABS = ["alerts", "cameras", "threats"] as const;
+type Tab = (typeof TABS)[number];
+
+function AlertsPage() {
+  const { tab = "alerts" } = Route.useSearch();
+  const navigate = useNavigate({ from: "/alerts" });
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Alerts & Cameras"
+        description="The alert log, where each camera is, and which animals raise an alarm."
+      />
+      <Tabs
+        value={tab}
+        onValueChange={(v) =>
+          void navigate({ search: v === "alerts" ? {} : { tab: v as Tab }, replace: true })
+        }
+      >
+        <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-xl">
+          <TabsTrigger value="alerts">Alerts</TabsTrigger>
+          <TabsTrigger value="cameras">Cameras</TabsTrigger>
+          <TabsTrigger value="threats">
+            Threat levels<span className="hidden sm:inline">&nbsp;&amp; notifications</span>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="alerts" className="mt-4">
+          <AlertsTab />
+        </TabsContent>
+        <TabsContent value="cameras" className="mt-4">
+          <CamerasPanel />
+        </TabsContent>
+        <TabsContent value="threats" className="mt-4">
+          <ThreatSettingsPanel />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
 
 const CHANNEL_ICON = { email: Mail, sms: Smartphone, whatsapp: MessageCircle } as const;
 const CHANNEL_NAME = { email: "Email", sms: "SMS", whatsapp: "WhatsApp" } as const;
 
-function AlertsPage() {
+function AlertsTab() {
   const [status, setStatus] = useState<"" | "active" | "acknowledged">("");
   const [level, setLevel] = useState("");
   const [alerts, setAlerts] = useState<ThreatAlert[]>([]);
@@ -74,8 +119,7 @@ function AlertsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Alerts"
+      <TabToolbar
         description="Every animal-threat detection, newest first. Acknowledge once the field team has responded."
         actions={
           <Button variant="outline" className="rounded-xl" onClick={() => void load()}>

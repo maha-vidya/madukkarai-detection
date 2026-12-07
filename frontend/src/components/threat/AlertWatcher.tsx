@@ -105,7 +105,7 @@ export function AlertWatcher() {
             style={{ background: LEVEL_COLOR[top.level] }}
           >
             <Siren className="h-5 w-5 shrink-0 animate-pulse" />
-            <div className="min-w-0 flex-1 text-sm">
+            <div className="min-w-[14rem] flex-1 text-sm">
               <span className="font-bold uppercase tracking-wide">
                 {active.length} active alert{active.length > 1 ? "s" : ""}
               </span>

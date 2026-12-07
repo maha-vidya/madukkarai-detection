@@ -1,6 +1,5 @@
 import Setting from "../models/Setting.js";
 import {
-    DEFAULT_LOOKALIKES,
     DEFAULT_THREATS,
     MAX_PROMPT_CLASSES,
     THREAT_LEVELS,
@@ -12,8 +11,7 @@ const CONFIG_KEY = "threatConfig";
 const norm = (s) => String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
 export const defaultConfig = () => ({
-    threats: structuredClone(DEFAULT_THREATS),
-    lookalikes: [...DEFAULT_LOOKALIKES]
+    threats: structuredClone(DEFAULT_THREATS)
 });
 
 /**
@@ -51,19 +49,7 @@ export const validateConfig = (input) => {
         threats.push({ key, label, level, minConfidence, prompts });
     }
 
-    const lookalikes = [...new Set((Array.isArray(input.lookalikes) ? input.lookalikes : []).map(norm).filter(Boolean))]
-        .filter((l) => !promptOwner.has(l))
-        .map((l) => l.slice(0, 50));
-
-    const total = promptOwner.size + lookalikes.length;
-    if (promptOwner.size > MAX_PROMPT_CLASSES) {
-        return { error: `Too many threat prompts (${promptOwner.size}); the AI service accepts ${MAX_PROMPT_CLASSES}.` };
-    }
-
-    return {
-        config: { threats, lookalikes: lookalikes.slice(0, Math.max(0, MAX_PROMPT_CLASSES - promptOwner.size)) },
-        warning: total > MAX_PROMPT_CLASSES ? `Only ${MAX_PROMPT_CLASSES - promptOwner.size} look-alikes fit; extra ones were dropped.` : undefined
-    };
+    return { config: { threats } };
 };
 
 export const getConfig = async () => {
@@ -82,23 +68,22 @@ export const saveConfig = async (config) => {
 };
 
 /**
- * Class list sent to YOLOE: every threat prompt, then look-alikes, then any
- * extra words the operator typed (shown, never alerted on), capped at 20.
+ * The classes YOLOE will search for: exactly what the operator typed
+ * ("elephant, Tiger ,, elephant" -> ["elephant", "tiger"]), nothing added.
+ * Empty -> [] (the AI service then uses its standard trained model).
  */
-export const buildPrompt = (config, extra = []) => {
+export const parseClasses = (raw) => {
+    const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
     const seen = new Set();
     const out = [];
-    const push = (s) => {
-        const n = norm(s);
-        if (n && !seen.has(n) && out.length < MAX_PROMPT_CLASSES) {
+    for (const item of list) {
+        const n = norm(item).slice(0, 50);
+        if (n && !seen.has(n)) {
             seen.add(n);
             out.push(n);
         }
-    };
-    config.threats.forEach((t) => t.prompts.forEach(push));
-    extra.forEach(push);
-    config.lookalikes.forEach(push);
-    return out;
+    }
+    return out.slice(0, MAX_PROMPT_CLASSES);
 };
 
 /**

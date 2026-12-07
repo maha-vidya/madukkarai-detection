@@ -9,11 +9,10 @@ models, so animals are found by name: no custom training is needed to add a new 
 | Page | Purpose |
 |---|---|
 | **Dashboard** | Active alerts, 24 h / all-time counts, 7-day map, alerts per animal |
-| **Threat Detection** | Upload a camera / drone image; threats boxed by level, alert created automatically |
-| **Alerts** | Log with evidence photo, notification results, acknowledge + note |
+| **Detect** | Type the classes to look for, upload a camera / drone image; threat animals boxed by level, alert created automatically |
+| **Alerts & Cameras** | Tabs: alert log (evidence photo, notification results, acknowledge + note) · camera positions (click the map) · threat levels, per-animal confidence and alert channels |
 | **Threat Map** | Cameras and alerts on OpenStreetMap; active alerts pulse |
-| **Cameras** | Camera / patrol-point positions (click the map) |
-| **Threat Settings** | Animals, threat level, per-animal confidence, search names, look-alikes |
+| **History & Saved** | Past runs and saved results |
 
 Every page shows a **red alarm banner** while alerts are active, with a siren (Web Audio), toast and
 desktop notification for new ones.
@@ -22,10 +21,16 @@ Default threat levels: elephant **critical** · tiger, leopard **high** · gaur,
 
 ### How detection works
 
-1. The backend sends YOLOE the threat names **plus harmless look-alikes** (cow, water buffalo, horse,
-   deer, dog, goat, person). Without look-alikes YOLOE forces buffalo and horses into "gaur".
-2. Each detection is mapped to its animal and must clear **that animal's** minimum confidence.
+1. YOLOE searches **only the classes the operator types** (default `elephant, tiger, leopard, gaur,
+   wild boar`; nothing is added). An empty box uses the standard trained model.
+2. A found class raises an alarm only if it is a threat animal ("Counts as" names in the threat
+   levels tab) and clears **that animal's** minimum confidence. Anything else is shown grey, no alarm.
 3. Any threat → an alert (with the image kept as evidence) → notifications.
+
+Because YOLOE must pick one of the typed names, an animal you did not type can be given the
+closest one: in tests a water buffalo and a wild boar came back as "gaur", a bison as "elephant".
+If such animals are common at a site, add them to the box (e.g. `…, water buffalo, cow`) so they
+get their own name and no alarm.
 
 Results on sample photos and tuning notes: [`ai-service-patch/README.md`](ai-service-patch/README.md).
 
@@ -140,16 +145,15 @@ The operator console utilizes TanStack file-based routing with full type safety:
 | Route | Capability | Operational Purpose |
 | :--- | :--- | :--- |
 | `/` | Tactical Mission Overview | Real-time mission summary, quick statistics, and system readiness. |
-| `/drone-monitoring` | Live Aerial Surveillance | WebRTC low-latency video player with dynamic target bounding box overlays. |
 | `/webcam` | Local & RTSP Feed Manager | Sensor selection, camera discovery, and RTSP datalink controls. |
-| `/image-detection` | Static Frame Analysis | Drag-and-drop media upload for on-demand target detection. |
+| `/image-detection` | Detect | Type the classes to search, upload an image; threat animals raise an alert. |
+| `/alerts` | Alerts & Cameras | Tabs: alert log · cameras (`?tab=cameras`) · threat levels & notifications (`?tab=threats`). |
+| `/threat-map` | Threat Map | Cameras and alerts on the map. |
 | `/video-detection` | Video Mission Diagnostics | Batch video processing with detection statistics and downloadable outputs. |
-| `/history` | Detection Audit Trail | Chronological log of past target detections and mission alerts. |
-| `/saved-results` | Target Artifact Archive | Saved detection crops, snapshots, and flight captures. |
+| `/history` | History & Saved | Past detection runs, with a Saved tab. |
 | `/analytics` | Surveillance Metrics | Target classification distribution and detection frequency charts. |
 | `/profile` | Operator Profile Management | Operator credentials, permissions, and session details. |
 | `/settings` | System & UI Preferences | Video streaming latency settings, theme, and network targets. |
-| `/help` | Operational Documentation | System guide and troubleshooting runbooks for operators. |
 | `/login` | Authentication Portal | Secure operator login with JWT token acquisition. |
 
 ---

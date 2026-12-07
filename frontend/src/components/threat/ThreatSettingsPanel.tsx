@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Mail, MessageCircle, Plus, RotateCcw, Save, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Panel, PageHeader } from "@/components/ui-kit/Panel";
+import { Panel } from "@/components/ui-kit/Panel";
+import { TabToolbar } from "@/components/threat/TabToolbar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,19 +16,6 @@ import {
 import { LEVELS, LEVEL_COLOR, LEVEL_LABEL } from "@/lib/threat-ui";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/threat-settings")({
-  head: () => ({
-    meta: [
-      { title: "Threat Settings | Madukkarai Animal Threat Watch" },
-      {
-        name: "description",
-        content: "Animals, threat levels, confidence thresholds and alert channels.",
-      },
-    ],
-  }),
-  component: ThreatSettingsPage,
-});
-
 // Prompts are edited as comma-separated text and parsed on save.
 type Row = Omit<ThreatDef, "prompts"> & { prompts: string };
 
@@ -40,9 +27,8 @@ const split = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-function ThreatSettingsPage() {
+export function ThreatSettingsPanel() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [lookalikes, setLookalikes] = useState("");
   const [channels, setChannels] = useState<NotificationChannels | null>(null);
   const [original, setOriginal] = useState<ThreatConfig | null>(null);
   const [saving, setSaving] = useState(false);
@@ -50,7 +36,6 @@ function ThreatSettingsPage() {
   const apply = (c: ThreatConfig) => {
     setOriginal(c);
     setRows(toRows(c));
-    setLookalikes(c.lookalikes.join(", "));
   };
 
   useEffect(() => {
@@ -76,7 +61,6 @@ function ThreatSettingsPage() {
           minConfidence: Number(r.minConfidence),
           prompts: split(r.prompts),
         })),
-        lookalikes: split(lookalikes),
       };
       const { data } = await threatApi.saveConfig(config);
       apply(data.config);
@@ -89,14 +73,10 @@ function ThreatSettingsPage() {
     }
   };
 
-  const promptCount =
-    rows.reduce((n, r) => n + split(r.prompts).length, 0) + split(lookalikes).length;
-
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Threat Settings"
-        description="Which animals raise alerts, how serious each one is, and how confident YOLOE must be."
+      <TabToolbar
+        description="Which found animals raise an alarm, how serious each one is, and how confident YOLOE must be."
         actions={
           <>
             <Button
@@ -116,7 +96,7 @@ function ThreatSettingsPage() {
 
       <Panel
         title="Threat animals"
-        subtitle="Search names: YOLOE looks for each name; several names for one animal help (e.g. boar, hog)."
+        subtitle="When a class you search for matches one of these names, it counts as that threat animal."
         actions={
           <Button
             size="sm"
@@ -140,7 +120,7 @@ function ThreatSettingsPage() {
                 <th className="pb-2 font-medium">Animal</th>
                 <th className="pb-2 font-medium">Level</th>
                 <th className="pb-2 font-medium">Min. confidence</th>
-                <th className="pb-2 font-medium">Search names (comma-separated)</th>
+                <th className="pb-2 font-medium">Counts as (names, comma-separated)</th>
                 <th />
               </tr>
             </thead>
@@ -212,26 +192,6 @@ function ThreatSettingsPage() {
         <p className="mt-3 text-xs text-muted-foreground">
           Lower confidence = catches more animals but more false alarms. Defaults were tuned on
           sample photos; check them against real Madukkarai footage.
-        </p>
-      </Panel>
-
-      <Panel
-        title="Harmless look-alikes"
-        subtitle="Also sent to YOLOE so similar animals get their own name instead of being mistaken for a threat. Never alerted."
-      >
-        <Input
-          value={lookalikes}
-          onChange={(e) => setLookalikes(e.target.value)}
-          className="rounded-xl"
-        />
-        <p
-          className={cn(
-            "mt-2 text-xs",
-            promptCount > 20 ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {promptCount}/20 names in total
-          {promptCount > 20 && " — the extra look-alikes will be dropped"}.
         </p>
       </Panel>
 

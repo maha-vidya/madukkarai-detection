@@ -2,16 +2,11 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BellRing,
-  Camera,
   Map as MapIcon,
   ScanSearch,
-  ShieldAlert,
   BarChart3,
-  CircleHelp,
-  FolderOpen,
   Gauge,
   History,
-  Image as ImageIcon,
   Radar,
   Settings,
   Video,
@@ -24,21 +19,15 @@ import { useAppStore } from "@/store/useAppStore";
 
 export const navItems = [
   { to: "/", label: "Dashboard", icon: Gauge },
-  { to: "/threat-detection", label: "Threat Detection", icon: ScanSearch },
-  { to: "/alerts", label: "Alerts", icon: BellRing },
+  { to: "/image-detection", label: "Detect", icon: ScanSearch },
+  { to: "/alerts", label: "Alerts & Cameras", icon: BellRing },
   { to: "/threat-map", label: "Threat Map", icon: MapIcon },
-  { to: "/cameras", label: "Cameras", icon: Camera },
-  { to: "/threat-settings", label: "Threat Settings", icon: ShieldAlert },
-  { to: "/image-detection", label: "Image Search", icon: ImageIcon },
   { to: "/video-detection", label: "Video Detection", icon: Video },
   { to: "/webcam", label: "Live Webcam", icon: Webcam },
-  { to: "/drone-monitoring", label: "Live Drone Monitoring", icon: Radar },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/history", label: "Detection History", icon: History },
-  { to: "/saved-results", label: "Saved Results", icon: FolderOpen },
+  { to: "/history", label: "History & Saved", icon: History },
   { to: "/profile", label: "Profile", icon: UserRound },
   { to: "/settings", label: "Settings", icon: Settings },
-  { to: "/help", label: "Help", icon: CircleHelp },
 ] as const;
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {

@@ -23,19 +23,23 @@ reports YOLOE status. First prompt request downloads `yoloe-11s-seg.pt` and the
 
 ## Measured on sample photos (ImageNet samples, CPU, `yoloe-11s-seg.pt`)
 
-Default website prompt = threat names + look-alikes
-(`elephant, tiger, leopard, panther, gaur, bison, wild boar, boar, hog, cow, water buffalo, horse, deer, dog, goat, person`),
-then the website's per-animal thresholds:
+The website sends YOLOE exactly the classes typed in the Detect box, then applies
+its per-animal thresholds. Default box: `elephant, tiger, leopard, gaur, wild boar`.
 
 | Photo | Result | Alert |
 |---|---|---|
 | Indian elephant | 4 × elephant, 0.43–0.70 | critical ✅ |
-| African elephants | 19 counted | critical ✅ |
-| Tiger | tiger 0.46 | high ✅ |
-| Leopard | leopard 0.16 (threshold 0.15) | high ✅ but marginal |
-| Wild boar | boar 0.90 | medium ✅ |
-| Bison | bison 0.57 → gaur | medium ✅ |
-| Horses, giraffe, water buffalo | horse / cow / nothing | none ✅ |
+| Tiger | tiger | high ✅ |
+| Leopard | leopard | high ✅ |
+| Wild boar | gaur 0.77 | medium (right level, wrong name) |
+| Water buffalo | gaur 0.84 | medium ❌ false alarm |
+| Bison | gaur 0.84 + elephant 0.56 | critical ❌ false alarm |
+| Horses | gaur below threshold | none ✅ |
+| Giraffe | nothing | none ✅ |
+
+YOLOE has to choose among the typed names, so an animal that was not typed can
+take the nearest one. Typing the local look-alikes too (`water buffalo, cow, horse`)
+gives them their own name; they are not threat animals, so they raise no alarm.
 
 Speed: first request ~14 s (model load), then ~0.1–0.2 s per image on CPU.
 

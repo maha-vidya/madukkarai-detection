@@ -79,7 +79,7 @@ function Dashboard() {
         actions={
           <>
             <Button asChild className="rounded-xl">
-              <Link to="/threat-detection">
+              <Link to="/image-detection">
                 <ScanSearch className="h-4 w-4" /> Check an image
               </Link>
             </Button>

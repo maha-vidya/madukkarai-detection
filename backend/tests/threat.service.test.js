@@ -1,12 +1,11 @@
 // Run: npm test
-// Fixture = real YOLOE (yoloe-11s-seg) output for ImageNet sample photos,
-// using the default prompt from buildPrompt(defaultConfig()).
+// Fixture = real YOLOE (yoloe-11s-seg) output for ImageNet sample photos.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "fs";
 
 import {
-    buildPrompt,
+    parseClasses,
     classifyDetections,
     defaultConfig,
     summarizeThreats,
@@ -34,7 +33,7 @@ test("real YOLOE outputs map to the right threat", () => {
     }
 });
 
-test("harmless look-alikes raise no alarm", () => {
+test("non-threat classes raise no alarm", () => {
     for (const name of ["horses", "giraffe", "water_buffalo"]) {
         assert.equal(verdict(name), null, name);
     }
@@ -62,14 +61,17 @@ test("counts every animal and picks the highest level as primary", () => {
     assert.equal(s.detections.length, 3);
 });
 
-test("prompt: threats first, then extras, then look-alikes, max 20, no duplicates", () => {
-    const p = buildPrompt(cfg, ["Snake", "elephant", "  king   cobra "]);
-    assert.equal(p[0], "elephant");
-    assert.ok(p.includes("snake") && p.includes("king cobra"));
-    assert.equal(new Set(p).size, p.length);
-    assert.ok(p.length <= 20);
-    assert.ok(p.indexOf("snake") < p.indexOf("cow"));
-    assert.equal(buildPrompt(cfg, Array.from({ length: 40 }, (_, i) => `thing ${i}`)).length, 20);
+test("searches exactly the typed classes, nothing added", () => {
+    assert.deepEqual(parseClasses("elephant"), ["elephant"]);
+    assert.deepEqual(parseClasses(" Elephant, tiger ,, elephant,  wild   boar "), ["elephant", "tiger", "wild boar"]);
+    assert.deepEqual(parseClasses(""), []);
+    assert.deepEqual(parseClasses(undefined), []);
+    assert.equal(parseClasses(Array.from({ length: 40 }, (_, i) => `thing ${i}`)).length, 20);
+});
+
+test("a typed synonym maps to its threat animal", () => {
+    const s = summarizeThreats(classifyDetections([{ class: "boar", confidence: 0.6, bbox: [0, 0, 1, 1] }], cfg));
+    assert.equal(s.primaryThreat, "wild_boar");
 });
 
 test("config validation", () => {
@@ -81,7 +83,6 @@ test("config validation", () => {
         validateConfig({ threats: [cfg.threats[0], { ...cfg.threats[1], prompts: ["elephant"] }] }).error,
         /used by both/
     );
-    // A look-alike that is also a threat prompt is dropped, not double-booked.
-    const { config } = validateConfig({ threats: cfg.threats, lookalikes: ["cow", "boar"] });
-    assert.deepEqual(config.lookalikes, ["cow"]);
+    // Old saved configs with a look-alike list still load; the list is ignored.
+    assert.deepEqual(Object.keys(validateConfig({ ...cfg, lookalikes: ["cow"] }).config), ["threats"]);
 });

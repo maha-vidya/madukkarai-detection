@@ -5,9 +5,9 @@ import mongoose from "mongoose";
 
 import Alert from "../models/Alert.js";
 import Camera from "../models/Camera.js";
-import { THREAT_LEVELS } from "../config/threats.js";
+import { DEFAULT_SEARCH, THREAT_LEVELS } from "../config/threats.js";
 import {
-    buildPrompt,
+    parseClasses,
     classifyDetections,
     getConfig,
     saveConfig,
@@ -18,11 +18,6 @@ import { notifyAlert, channelStatus } from "../services/notify.service.js";
 import { detectFile, aiErrorResponse } from "../services/yolo.service.js";
 
 export const ALERT_IMAGE_DIR = path.resolve("uploads", "alerts");
-
-const parseExtra = (raw) =>
-    typeof raw === "string"
-        ? raw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5)
-        : [];
 
 const findCamera = async (cameraId) => {
     if (!cameraId) return null;
@@ -62,7 +57,9 @@ const createAlert = async ({ summary, camera, imageFrom, ext, frame, source, use
     return alert;
 };
 
-// POST /api/threat/detect   (multipart: file, cameraId?, extra?)
+// POST /api/threat/detect   (multipart: file, classes?, cameraId?)
+// YOLOE searches ONLY `classes` ("elephant, tiger"). Empty -> standard model.
+// An alarm is raised only for found classes that are configured threat animals.
 export const detectThreat = async (req, res) => {
     if (!req.file) {
         return res.status(400).json({ success: false, message: "No image uploaded." });
@@ -76,7 +73,7 @@ export const detectThreat = async (req, res) => {
         }
 
         const config = await getConfig();
-        const classes = buildPrompt(config, parseExtra(req.body?.extra));
+        const classes = parseClasses(req.body?.classes);
 
         let ai;
         try {
@@ -167,6 +164,7 @@ export const getThreatConfig = async (req, res) => {
         success: true,
         config,
         levels: THREAT_LEVELS,
+        defaultSearch: DEFAULT_SEARCH,
         notifications: { email: ch.email, sms: ch.sms, whatsapp: ch.whatsapp, minLevel: ch.minLevel, cooldownMinutes: ch.cooldownMinutes }
     });
 };

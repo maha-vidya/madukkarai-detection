@@ -125,7 +125,7 @@ function ThreatMapPage() {
           {!cameras.length && (
             <p className="mt-3 text-xs text-muted-foreground">
               No cameras yet.{" "}
-              <Link to="/cameras" className="text-primary underline">
+              <Link to="/alerts" search={{ tab: "cameras" }} className="text-primary underline">
                 Add cameras
               </Link>{" "}
               so alerts appear on the map.

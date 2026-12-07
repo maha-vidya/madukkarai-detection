@@ -1,263 +1,198 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState, useRef, useEffect } from "react";
-import { RotateCcw, Play, Download, Search, X } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { BellRing, Download, Play, RotateCcw, ShieldCheck, Siren } from "lucide-react";
+import { toast } from "sonner";
 import { Panel, PageHeader } from "@/components/ui-kit/Panel";
 import { UploadZone } from "@/components/ui-kit/UploadZone";
-import { DetectionTable } from "@/components/ui-kit/DetectionTable";
 import { LoadingSpinner } from "@/components/ui-kit/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { detectImage } from "@/api/detection";
-import { apiError } from "@/api/threat";
-import type { Detection } from "@/lib/api";
-import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import {
+  apiError,
+  cameraApi,
+  threatApi,
+  type Camera,
+  type ThreatConfig,
+  type ThreatDetectResponse,
+} from "@/api/threat";
+import { DetectionImage } from "@/components/threat/DetectionImage";
+import { LevelBadge } from "@/components/threat/LevelBadge";
+import { notifyAlertsChanged } from "@/components/threat/AlertWatcher";
+import { LEVEL_COLOR, countsText } from "@/lib/threat-ui";
 
 export const Route = createFileRoute("/image-detection")({
   head: () => ({
     meta: [
-      { title: "Image Detection | ASTROX AI" },
-
+      { title: "Detect | Madukkarai Animal Threat Watch" },
       {
         name: "description",
-        content: "Upload an image and detect objects using the YOLO11 AI model.",
-      },
-
-      {
-        property: "og:title",
-        content: "Image Detection | ASTROX AI",
-      },
-
-      {
-        property: "og:description",
-        content: "Upload an image and detect objects using the YOLO11 AI model.",
+        content:
+          "Upload a camera or drone image and type the animals or objects YOLOE should look for.",
       },
     ],
   }),
-  component: ImageDetectionPage,
+  component: DetectPage,
 });
 
-function ImageDetectionPage() {
+const NO_CAMERA = "";
+
+function DetectPage() {
+  const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const [results, setResults] = useState<Detection[]>([]);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  // Open-vocabulary search: comma-separated object names. Empty = default model.
-  const [prompt, setPrompt] = useState("");
-  const [lastMode, setLastMode] = useState<"default" | "prompt">("default");
+  const [result, setResult] = useState<ThreatDetectResponse | null>(null);
+  const [cameras, setCameras] = useState<Camera[]>([]);
+  const [cameraId, setCameraId] = useState(NO_CAMERA);
+  const [classes, setClasses] = useState("");
+  const [showNeutral, setShowNeutral] = useState(true);
+  const [config, setConfig] = useState<ThreatConfig | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const handleFile = (file: File) => {
-    setSelectedFile(file);
-    setResults([]);
-    setPreview(URL.createObjectURL(file));
-    toast.success(`${file.name} loaded`);
+  useEffect(() => {
+    cameraApi
+      .list()
+      .then(({ data }) => setCameras(data.cameras.filter((c) => c.active)))
+      .catch(() => {});
+    threatApi
+      .getConfig()
+      .then(({ data }) => {
+        setConfig(data.config);
+        setClasses((c) => c || data.defaultSearch);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  const handleFile = (f: File) => {
+    setFile(f);
+    setResult(null);
+    setPreview(URL.createObjectURL(f));
   };
 
   const run = async () => {
-    if (!selectedFile) return;
-
+    if (!file) return;
+    setRunning(true);
     try {
-      setRunning(true);
-
-      const response = await detectImage(selectedFile, prompt);
-
-      const colors = ["#22c55e", "#3b82f6", "#f59e0b", "#ef4444", "#8b5cf6"];
-      const detections = response.data.detections.map(
-        (item: { class: string; confidence: number; bbox: Detection["bbox"] }, index: number) => ({
-          id: (index + 1).toString(),
-          className: item.class,
-          confidence: item.confidence,
-          bbox: item.bbox,
-          color: colors[index % colors.length],
-          time: new Date().toLocaleTimeString(),
-        }),
-      );
-
-      setResults(detections);
-      setLastMode(response.data.mode === "prompt" ? "prompt" : "default");
-
-      toast.success(
-        prompt.trim()
-          ? `Searched for: ${prompt.trim()} — ${detections.length} found`
-          : "Detection completed",
-      );
-    } catch (error) {
-      console.error(error);
-
-      toast.error(apiError(error, "Detection failed"));
+      const { data } = await threatApi.detect(file, { cameraId: cameraId || undefined, classes });
+      setResult(data);
+      if (data.threat) {
+        toast.error(`${data.threat.level.toUpperCase()}: ${countsText(data.threat.counts)}`, {
+          description: "Alert logged and notifications sent (if configured).",
+        });
+        notifyAlertsChanged();
+      } else {
+        toast.success(
+          data.detections.length ? "Found — no threat animals" : "Nothing found for those classes",
+        );
+      }
+    } catch (e) {
+      toast.error(apiError(e, "Detection failed"));
     } finally {
       setRunning(false);
     }
   };
 
   const reset = () => {
-    if (preview) {
-      URL.revokeObjectURL(preview);
-    }
-
+    setFile(null);
     setPreview(null);
-    setResults([]);
-    setSelectedFile(null);
+    setResult(null);
   };
 
-  useEffect(() => {
-    if (!preview) return;
+  const threats = result?.detections.filter((d) => d.isThreat) ?? [];
+  const others = result?.detections.filter((d) => !d.isThreat) ?? [];
 
-    const canvas = canvasRef.current;
-
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-
-    if (!ctx) return;
-
-    const img = new Image();
-
-    img.src = preview;
-
-    img.onload = () => {
-      const containerWidth = canvas.parentElement?.clientWidth || img.width;
-
-      const scale = containerWidth / img.width;
-
-      canvas.width = containerWidth;
-      canvas.height = img.height * scale;
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-      ctx.lineWidth = 3;
-      ctx.font = "18px Arial";
-
-      results.forEach((d) => {
-        const [x1, y1, x2, y2] = d.bbox;
-
-        const sx1 = x1 * scale;
-        const sy1 = y1 * scale;
-        const sx2 = x2 * scale;
-        const sy2 = y2 * scale;
-
-        ctx.strokeStyle = d.color;
-
-        ctx.strokeRect(sx1, sy1, sx2 - sx1, sy2 - sy1);
-
-        const label = `${d.className} ${(d.confidence * 100).toFixed(1)}%`;
-
-        const textWidth = ctx.measureText(label).width;
-
-        ctx.fillStyle = d.color;
-        ctx.fillRect(sx1, Math.max(0, sy1 - 24), textWidth + 12, 24);
-
-        ctx.fillStyle = "white";
-        ctx.fillText(label, sx1 + 6, Math.max(18, sy1 - 6));
-      });
-    };
-  }, [preview, results]);
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Image Detection"
-        description="Upload an image to detect and classify objects"
+        title="Detect"
+        description="Type what to look for. YOLOE searches only those classes; an alarm sounds only for threat animals."
         actions={
           <>
-            <Button className="rounded-xl" onClick={run} disabled={!preview || running}>
-              <Play className="h-4 w-4" /> Run Detection
+            <Button className="rounded-xl" onClick={run} disabled={!file || running}>
+              <Play className="h-4 w-4" /> Detect
             </Button>
-            <Button variant="outline" className="rounded-xl" onClick={reset}>
+            <Button variant="outline" className="rounded-xl" onClick={reset} disabled={running}>
               <RotateCcw className="h-4 w-4" /> Reset
             </Button>
             <Button
               variant="outline"
               className="rounded-xl"
-              disabled={running || !results.length}
+              disabled={!result}
               onClick={() => {
-                const canvas = canvasRef.current;
-
-                if (!canvas) return;
-
-                const link = document.createElement("a");
-
-                link.download = `detection-${Date.now()}.png`;
-                link.href = canvas.toDataURL("image/png");
-
-                link.click();
+                const c = canvasRef.current;
+                if (!c) return;
+                const a = document.createElement("a");
+                a.download = `detection-${Date.now()}.png`;
+                a.href = c.toDataURL("image/png");
+                a.click();
               }}
             >
-              <Download className="h-4 w-4" /> Download Result
+              <Download className="h-4 w-4" /> Download
             </Button>
           </>
         }
       />
 
-      <Panel
-        title="What should I look for?"
-        subtitle="Type any objects, separated by commas, to search with open-vocabulary AI (YOLOE). Leave empty to use the standard drone model."
-      >
-        <form
-          className="flex flex-col gap-2 sm:flex-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (preview && !running) run();
-          }}
-        >
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="e.g. car, person, boat, solar panel"
-              maxLength={500}
-              className="rounded-xl pl-9 pr-9"
-              aria-label="Objects to detect"
-            />
-            {prompt && (
-              <button
-                type="button"
-                onClick={() => setPrompt("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          <Button type="submit" className="rounded-xl" disabled={!preview || running}>
-            <Search className="h-4 w-4" /> {prompt.trim() ? "Search" : "Detect all"}
-          </Button>
-        </form>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[
-            "person",
-            "car",
-            "truck",
-            "boat",
-            "building",
-            "tree",
-            "swimming pool",
-            "solar panel",
-          ].map((word) => (
-            <button
-              key={word}
-              type="button"
-              onClick={() =>
-                setPrompt((p) => {
-                  const items = p
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean);
-                  return items.some((i) => i.toLowerCase() === word)
-                    ? p
-                    : [...items, word].join(", ");
-                })
-              }
-              className="rounded-full border border-border/60 bg-background/30 px-3 py-1 text-xs text-muted-foreground transition hover:border-primary/60 hover:text-foreground"
-            >
-              + {word}
-            </button>
-          ))}
+      <Panel title="What should I look for?">
+        <div className="space-y-1.5">
+          <Label htmlFor="classes">Classes (comma separated)</Label>
+          <Input
+            id="classes"
+            value={classes}
+            onChange={(e) => setClasses(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && run()}
+            placeholder="e.g. elephant, tiger, leopard"
+            className="rounded-xl"
+            maxLength={500}
+          />
+          <p className="text-[11px] text-muted-foreground">
+            Only these names are searched — nothing is added. Leave empty to use the standard model.
+          </p>
         </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
+          <div className="space-y-1.5">
+            <Label htmlFor="camera">Camera / location</Label>
+            <select
+              id="camera"
+              value={cameraId}
+              onChange={(e) => setCameraId(e.target.value)}
+              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+            >
+              <option value={NO_CAMERA}>No camera (manual upload)</option>
+              {cameras.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2 pb-2">
+            <Switch id="neutral" checked={showNeutral} onCheckedChange={setShowNeutral} />
+            <Label htmlFor="neutral" className="text-sm">
+              Show non-threat finds
+            </Label>
+          </div>
+        </div>
+        {config && (
+          <div className="mt-4 flex flex-wrap gap-2 text-xs">
+            <span className="text-muted-foreground">Alarm sounds for:</span>
+            {config.threats.map((t) => (
+              <span
+                key={t.key}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: LEVEL_COLOR[t.level] }}
+                />
+                {t.label}
+              </span>
+            ))}
+          </div>
+        )}
       </Panel>
 
       {!preview ? (
@@ -269,81 +204,108 @@ function ImageDetectionPage() {
         />
       ) : (
         <div className="grid gap-3 xl:grid-cols-[2fr_1fr]">
-          <Panel
-            title="Detection Results"
-            subtitle="Detected objects with AI-generated bounding boxes and confidence scores."
-          >
-            <div className="relative rounded-2xl overflow-hidden border border-border/70">
-              <canvas ref={canvasRef} className="block w-full h-auto" />
+          <Panel title="Image" subtitle={file?.name}>
+            <div className="relative">
+              {result ? (
+                <DetectionImage
+                  src={preview}
+                  detections={result.detections}
+                  showNeutral={showNeutral}
+                  canvasRef={canvasRef}
+                />
+              ) : (
+                <img src={preview} alt="Uploaded" className="block h-auto w-full rounded-xl" />
+              )}
               {running && (
-                <div className="absolute inset-0 grid place-items-center bg-background/60">
-                  <LoadingSpinner
-                    label={
-                      prompt.trim()
-                        ? `Searching for: ${prompt.trim()}...`
-                        : "Running YOLO11 inference..."
-                    }
-                  />
+                <div className="absolute inset-0 grid place-items-center rounded-xl bg-background/60">
+                  <LoadingSpinner label="Searching… (first run loads the model)" />
                 </div>
               )}
             </div>
           </Panel>
 
-          <Panel
-            title="Detection summary"
-            subtitle={
-              lastMode === "prompt"
-                ? "Mode: custom search (YOLOE)"
-                : "Mode: standard model (YOLO11)"
-            }
-            delay={0.1}
-          >
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div className="rounded-2xl border border-border/60 bg-background/30 p-3">
-                <dt className="text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-                  Objects
-                </dt>
-                <dd className="mt-1 font-mono text-lg">{results.length}</dd>
-              </div>
-              <div className="rounded-2xl border border-border/60 bg-background/30 p-3">
-                <dt className="text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-                  Avg conf
-                </dt>
-                <dd className="mt-1 font-mono text-lg">
-                  {results.length
-                    ? `${(
-                        (results.reduce((a, b) => a + b.confidence, 0) / results.length) *
-                        100
-                      ).toFixed(1)}%`
-                    : "—"}
-                </dd>
-              </div>
-            </dl>
-            <ul className="mt-4 space-y-2">
-              {results.map((d) => (
-                <li
-                  key={d.id}
-                  className="flex items-center justify-between rounded-2xl border border-border/60 bg-background/30 px-3 py-2 text-sm"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.color }} />
-                    {d.className}
-                  </span>
-                  <span className="font-mono text-xs">{(d.confidence * 100).toFixed(1)}%</span>
-                </li>
-              ))}
-              {!results.length && (
-                <li className="text-sm text-muted-foreground">Run detection to see objects.</li>
-              )}
-            </ul>
-          </Panel>
-        </div>
-      )}
+          <div className="space-y-3">
+            {result && (
+              <Panel>
+                {result.threat ? (
+                  <div className="space-y-3">
+                    <div
+                      className="flex items-center gap-3 rounded-xl p-3 text-white"
+                      style={{ background: LEVEL_COLOR[result.threat.level] }}
+                    >
+                      <Siren className="h-6 w-6 shrink-0" />
+                      <div>
+                        <p className="text-xs font-bold tracking-widest uppercase">
+                          {result.threat.level} threat
+                        </p>
+                        <p className="text-lg font-semibold">{countsText(result.threat.counts)}</p>
+                      </div>
+                    </div>
+                    {result.alertId && (
+                      <Button asChild variant="outline" className="w-full rounded-xl">
+                        <Link to="/alerts">
+                          <BellRing className="h-4 w-4" /> Alert logged — open alerts
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-3 text-success">
+                    <ShieldCheck className="h-6 w-6" />
+                    <div>
+                      <p className="font-semibold">No threat animals</p>
+                      <p className="text-xs opacity-80">
+                        No threat animal above its alert threshold.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </Panel>
+            )}
 
-      {results.length > 0 && (
-        <Panel title="Detected objects" delay={0.16}>
-          <DetectionTable detections={results} onClear={() => setResults([])} />
-        </Panel>
+            {result && (
+              <Panel
+                title="Detections"
+                subtitle={`${threats.length} threat · ${others.length} other`}
+              >
+                <ul className="space-y-2 text-sm">
+                  {threats.map((d, i) => (
+                    <li
+                      key={`t${i}`}
+                      className="flex items-center justify-between rounded-xl border border-border/60 px-3 py-2"
+                    >
+                      <span className="flex items-center gap-2">
+                        {d.level && <LevelBadge level={d.level} />}
+                        {d.threatLabel}
+                        {d.className.toLowerCase() !== d.threatLabel?.toLowerCase() && (
+                          <span className="text-xs text-muted-foreground">({d.className})</span>
+                        )}
+                      </span>
+                      <span className="font-mono text-xs">{(d.confidence * 100).toFixed(1)}%</span>
+                    </li>
+                  ))}
+                  {others.map((d, i) => (
+                    <li
+                      key={`o${i}`}
+                      className="flex items-center justify-between rounded-xl border border-dashed border-border/60 px-3 py-2 text-muted-foreground"
+                    >
+                      <span>{d.className}</span>
+                      <span className="font-mono text-xs">{(d.confidence * 100).toFixed(1)}%</span>
+                    </li>
+                  ))}
+                  {!result.detections.length && (
+                    <li className="text-muted-foreground">Nothing detected.</li>
+                  )}
+                </ul>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  Grey = not a threat animal, or below its alert threshold (no alarm). Searched:{" "}
+                  {result.prompt.length ? result.prompt.join(", ") : "standard model"}. Engine:{" "}
+                  {result.engine}.
+                </p>
+              </Panel>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

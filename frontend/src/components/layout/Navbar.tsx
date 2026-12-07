@@ -16,14 +16,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 export function Navbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
-  const { notifications, markNotificationsRead, user, setUserName, backendStatus, backendTelemetry, signOut } =
-    useAppStore();
+  const {
+    notifications,
+    markNotificationsRead,
+    user,
+    setUserName,
+    backendStatus,
+    backendTelemetry,
+    signOut,
+  } = useAppStore();
   const navigate = useNavigate();
   const unread = notifications.filter((n) => !n.read).length;
   const online = backendStatus === "online";
   const backendTone = online ? "online" : backendStatus === "connecting" ? "warning" : "critical";
   const backendLabelValue =
-    backendStatus === "online" ? "Online" : backendStatus === "connecting" ? "Connecting" : "Offline";
+    backendStatus === "online"
+      ? "Online"
+      : backendStatus === "connecting"
+        ? "Connecting"
+        : "Offline";
   const dash = "--";
 
   return (
@@ -70,12 +81,16 @@ export function Navbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             <StatusBadge
               tone={online ? "info" : "idle"}
               label="GPU"
-              value={online && backendTelemetry.gpuUsage != null ? `${backendTelemetry.gpuUsage}%` : dash}
+              value={
+                online && backendTelemetry.gpuUsage != null ? `${backendTelemetry.gpuUsage}%` : dash
+              }
             />
             <StatusBadge
               tone={online ? "warning" : "idle"}
               label="FPS"
-              value={online && backendTelemetry.fps != null ? backendTelemetry.fps.toFixed(1) : dash}
+              value={
+                online && backendTelemetry.fps != null ? backendTelemetry.fps.toFixed(1) : dash
+              }
             />
           </div>
 
@@ -126,7 +141,9 @@ export function Navbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
                 </span>
                 <span className="hidden min-w-0 sm:block">
                   <span className="block truncate text-sm font-bold">{user.name}</span>
-                  <span className="block truncate text-xs font-semibold text-muted-foreground">{user.role}</span>
+                  <span className="block truncate text-xs font-semibold text-muted-foreground">
+                    {user.role}
+                  </span>
                 </span>
               </button>
             </DropdownMenuTrigger>
@@ -147,9 +164,6 @@ export function Navbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/settings">Account settings</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/help">Help &amp; docs</Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
