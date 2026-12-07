@@ -1,6 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  BellRing,
+  Camera,
+  Map as MapIcon,
+  ScanSearch,
+  ShieldAlert,
   BarChart3,
   CircleHelp,
   FolderOpen,
@@ -19,7 +24,12 @@ import { useAppStore } from "@/store/useAppStore";
 
 export const navItems = [
   { to: "/", label: "Dashboard", icon: Gauge },
-  { to: "/image-detection", label: "Image Detection", icon: ImageIcon },
+  { to: "/threat-detection", label: "Threat Detection", icon: ScanSearch },
+  { to: "/alerts", label: "Alerts", icon: BellRing },
+  { to: "/threat-map", label: "Threat Map", icon: MapIcon },
+  { to: "/cameras", label: "Cameras", icon: Camera },
+  { to: "/threat-settings", label: "Threat Settings", icon: ShieldAlert },
+  { to: "/image-detection", label: "Image Search", icon: ImageIcon },
   { to: "/video-detection", label: "Video Detection", icon: Video },
   { to: "/webcam", label: "Live Webcam", icon: Webcam },
   { to: "/drone-monitoring", label: "Live Drone Monitoring", icon: Radar },
@@ -57,9 +67,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               exit={{ opacity: 0, x: -8 }}
               className="min-w-0"
             >
-              <p className="truncate text-sm font-bold tracking-[0.18em]">ASTROX</p>
+              <p className="truncate text-sm font-bold tracking-[0.18em]">MADUKKARAI</p>
               <p className="truncate text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
-                AI Detection
+                Animal Threat Watch
               </p>
             </motion.div>
           )}

@@ -11,20 +11,20 @@ import { useAppStore } from "@/store/useAppStore";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Operator Sign In | ASTROX AI Drone Detection" },
+      { title: "Sign In | Madukkarai Animal Threat Watch" },
       {
         name: "description",
         content:
-          "Sign in to the ASTROX AI console to access live drone detection, monitoring and analytics.",
+          "Sign in to the Madukkarai animal-threat alert console.",
       },
       {
         property: "og:title",
-        content: "Operator Sign In | ASTROX AI Drone Detection",
+        content: "Sign In | Madukkarai Animal Threat Watch",
       },
       {
         property: "og:description",
         content:
-          "Secure operator access to the ASTROX AI drone detection dashboard.",
+          "Secure operator access to the Madukkarai animal-threat alert console.",
       },
     ],
   }),
@@ -101,11 +101,11 @@ function LoginPage() {
 
           <div className="min-w-0">
             <h1 className="truncate font-display text-lg font-semibold">
-              ASTROX AI
+              MADUKKARAI
             </h1>
 
             <p className="truncate text-xs text-muted-foreground">
-              Drone Detection Console
+              Animal Threat Watch
             </p>
           </div>
         </div>

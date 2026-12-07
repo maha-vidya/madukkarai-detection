@@ -4,6 +4,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
+import { AlertWatcher } from "@/components/threat/AlertWatcher";
 import { useBackendHealth } from "@/hooks/useBackendHealth";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -66,6 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="grid-backdrop flex min-h-screen min-w-0 flex-1 flex-col">
           <Navbar onOpenMobileNav={() => setMobileNav(true)} />
+          <AlertWatcher />
           <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
             <AnimatePresence mode="wait">
               <motion.div

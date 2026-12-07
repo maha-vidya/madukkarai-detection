@@ -5,8 +5,8 @@ services:
     image: mongo:7-jammy
     container_name: astrox-mongodb
     restart: unless-stopped
-    ports:
-      - "27017:27017"
+    # No published port: only the backend (same Docker network) can reach it.
+    # Publishing 27017 on a cloud server exposes an unauthenticated database.
     environment:
       MONGO_INITDB_DATABASE: astrox-drone-detection
     volumes:
@@ -22,7 +22,8 @@ services:
     container_name: astrox-backend
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      # Localhost only (for debugging on the server); the public path is via web (nginx).
+      - "127.0.0.1:5000:5000"
     env_file:
       - .env   # copy .env.cloud.example to .env and fill it in
     environment:
@@ -31,20 +32,35 @@ services:
     depends_on:
       - mongodb
     volumes:
+      # Alert evidence photos live in uploads/alerts: keep them across restarts.
       - backend_uploads:/app/uploads
     networks:
       - astrox-net
 
-  # Operator Command Console (React 19 / Vite UI served via Nginx)
+  # Operator console (TanStack Start / React 19, Node server on :3000, internal only)
   frontend:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.frontend
     container_name: astrox-frontend
     restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - astrox-net
+
+  # Public entry point: serves the site and proxies /api to the backend,
+  # so the browser talks to one origin.
+  web:
+    image: nginx:alpine
+    container_name: astrox-web
+    restart: unless-stopped
     ports:
       - "3000:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
+      - frontend
       - backend
     networks:
       - astrox-net

@@ -58,7 +58,13 @@ The complete ASTROX ecosystem consists of 2 coordinated repositories:
    docker compose ps
    ```
    * Operator Console UI: `http://<SERVER_IP>:3000`
-   * Backend Gateway Health: `http://<SERVER_IP>:5000/`
+   * Backend health (through nginx): `http://<SERVER_IP>:3000/api/health`
+   * MongoDB and the backend port are **not** exposed publicly (only inside Docker / localhost).
+
+5. **Create the first admin account:**
+   ```bash
+   docker compose exec backend npm run create-admin
+   ```
 
 ---
 
@@ -88,9 +94,14 @@ pm2 start server.js --name "astrox-backend"
 ```bash
 cd ../frontend
 npm install
-npm run build
+VITE_API_BASE_URL=/api NITRO_PRESET=node-server npm run build
 
-# Serve dist/ using Nginx or Caddy
+# Run the frontend Node server (port 3000)
+PORT=3000 pm2 start .output/server/index.mjs --name "astrox-frontend"
+
+# nginx in front: / -> 127.0.0.1:3000, /api -> 127.0.0.1:5000.
+# deploy/nginx.conf uses the Docker service names; on a plain VM replace
+# "backend:5000" with "127.0.0.1:5000" and "frontend:3000" with "127.0.0.1:3000".
 sudo cp ../deploy/nginx.conf /etc/nginx/sites-available/astrox
 sudo ln -s /etc/nginx/sites-available/astrox /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx

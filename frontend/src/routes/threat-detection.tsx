@@ -1,0 +1,300 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { BellRing, Download, Play, RotateCcw, ShieldCheck, Siren } from "lucide-react";
+import { toast } from "sonner";
+import { Panel, PageHeader } from "@/components/ui-kit/Panel";
+import { UploadZone } from "@/components/ui-kit/UploadZone";
+import { LoadingSpinner } from "@/components/ui-kit/LoadingSpinner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import {
+  apiError,
+  cameraApi,
+  threatApi,
+  type Camera,
+  type ThreatConfig,
+  type ThreatDetectResponse,
+} from "@/api/threat";
+import { DetectionImage } from "@/components/threat/DetectionImage";
+import { LevelBadge } from "@/components/threat/LevelBadge";
+import { notifyAlertsChanged } from "@/components/threat/AlertWatcher";
+import { LEVEL_COLOR, countsText } from "@/lib/threat-ui";
+
+export const Route = createFileRoute("/threat-detection")({
+  head: () => ({
+    meta: [
+      { title: "Threat Detection | Madukkarai Animal Threat Watch" },
+      {
+        name: "description",
+        content:
+          "Upload a camera or drone image to check it for elephants, tigers, leopards, gaur and wild boar.",
+      },
+    ],
+  }),
+  component: ThreatDetectionPage,
+});
+
+const NO_CAMERA = "";
+
+function ThreatDetectionPage() {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<ThreatDetectResponse | null>(null);
+  const [cameras, setCameras] = useState<Camera[]>([]);
+  const [cameraId, setCameraId] = useState(NO_CAMERA);
+  const [extra, setExtra] = useState("");
+  const [showNeutral, setShowNeutral] = useState(true);
+  const [config, setConfig] = useState<ThreatConfig | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    cameraApi
+      .list()
+      .then(({ data }) => setCameras(data.cameras.filter((c) => c.active)))
+      .catch(() => {});
+    threatApi
+      .getConfig()
+      .then(({ data }) => setConfig(data.config))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+
+  const handleFile = (f: File) => {
+    setFile(f);
+    setResult(null);
+    setPreview(URL.createObjectURL(f));
+  };
+
+  const run = async () => {
+    if (!file) return;
+    setRunning(true);
+    try {
+      const { data } = await threatApi.detect(file, { cameraId: cameraId || undefined, extra });
+      setResult(data);
+      if (data.threat) {
+        toast.error(`${data.threat.level.toUpperCase()}: ${countsText(data.threat.counts)}`, {
+          description: "Alert logged and notifications sent (if configured).",
+        });
+        notifyAlertsChanged();
+      } else {
+        toast.success("No threat animals found");
+      }
+    } catch (e) {
+      toast.error(apiError(e, "Detection failed"));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const reset = () => {
+    setFile(null);
+    setPreview(null);
+    setResult(null);
+  };
+
+  const threats = result?.detections.filter((d) => d.isThreat) ?? [];
+  const others = result?.detections.filter((d) => !d.isThreat) ?? [];
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Threat Detection"
+        description="Check a camera or drone image for elephants, big cats, gaur and wild boar using YOLOE."
+        actions={
+          <>
+            <Button className="rounded-xl" onClick={run} disabled={!file || running}>
+              <Play className="h-4 w-4" /> Check for threats
+            </Button>
+            <Button variant="outline" className="rounded-xl" onClick={reset} disabled={running}>
+              <RotateCcw className="h-4 w-4" /> Reset
+            </Button>
+            <Button
+              variant="outline"
+              className="rounded-xl"
+              disabled={!result}
+              onClick={() => {
+                const c = canvasRef.current;
+                if (!c) return;
+                const a = document.createElement("a");
+                a.download = `threat-check-${Date.now()}.png`;
+                a.href = c.toDataURL("image/png");
+                a.click();
+              }}
+            >
+              <Download className="h-4 w-4" /> Download
+            </Button>
+          </>
+        }
+      />
+
+      <Panel title="Settings for this check">
+        <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <div className="space-y-1.5">
+            <Label htmlFor="camera">Camera / location</Label>
+            <select
+              id="camera"
+              value={cameraId}
+              onChange={(e) => setCameraId(e.target.value)}
+              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+            >
+              <option value={NO_CAMERA}>No camera (manual upload)</option>
+              {cameras.map((c) => (
+                <option key={c._id} value={c._id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="extra">Also look for (optional, not alerted)</Label>
+            <Input
+              id="extra"
+              value={extra}
+              onChange={(e) => setExtra(e.target.value)}
+              placeholder="e.g. snake, vehicle"
+              className="rounded-xl"
+              maxLength={200}
+            />
+          </div>
+          <div className="flex items-center gap-2 pb-2">
+            <Switch id="neutral" checked={showNeutral} onCheckedChange={setShowNeutral} />
+            <Label htmlFor="neutral" className="text-sm">
+              Show harmless animals
+            </Label>
+          </div>
+        </div>
+        {config && (
+          <div className="mt-4 flex flex-wrap gap-2 text-xs">
+            <span className="text-muted-foreground">Watching for:</span>
+            {config.threats.map((t) => (
+              <span
+                key={t.key}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: LEVEL_COLOR[t.level] }}
+                />
+                {t.label}
+              </span>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {!preview ? (
+        <UploadZone
+          accept="image/*"
+          hint="JPG, PNG, WEBP or BMP — max 25 MB"
+          onFile={handleFile}
+          allowPaste
+        />
+      ) : (
+        <div className="grid gap-3 xl:grid-cols-[2fr_1fr]">
+          <Panel title="Image" subtitle={file?.name}>
+            <div className="relative">
+              {result ? (
+                <DetectionImage
+                  src={preview}
+                  detections={result.detections}
+                  showNeutral={showNeutral}
+                  canvasRef={canvasRef}
+                />
+              ) : (
+                <img src={preview} alt="Uploaded" className="block h-auto w-full rounded-xl" />
+              )}
+              {running && (
+                <div className="absolute inset-0 grid place-items-center rounded-xl bg-background/60">
+                  <LoadingSpinner label="Checking for threat animals… (first run loads the model)" />
+                </div>
+              )}
+            </div>
+          </Panel>
+
+          <div className="space-y-3">
+            {result && (
+              <Panel>
+                {result.threat ? (
+                  <div className="space-y-3">
+                    <div
+                      className="flex items-center gap-3 rounded-xl p-3 text-white"
+                      style={{ background: LEVEL_COLOR[result.threat.level] }}
+                    >
+                      <Siren className="h-6 w-6 shrink-0" />
+                      <div>
+                        <p className="text-xs font-bold tracking-widest uppercase">
+                          {result.threat.level} threat
+                        </p>
+                        <p className="text-lg font-semibold">{countsText(result.threat.counts)}</p>
+                      </div>
+                    </div>
+                    {result.alertId && (
+                      <Button asChild variant="outline" className="w-full rounded-xl">
+                        <Link to="/alerts">
+                          <BellRing className="h-4 w-4" /> Alert logged — open alerts
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-3 text-success">
+                    <ShieldCheck className="h-6 w-6" />
+                    <div>
+                      <p className="font-semibold">No threat animals</p>
+                      <p className="text-xs opacity-80">Nothing above the alert thresholds.</p>
+                    </div>
+                  </div>
+                )}
+              </Panel>
+            )}
+
+            {result && (
+              <Panel
+                title="Detections"
+                subtitle={`${threats.length} threat · ${others.length} other`}
+              >
+                <ul className="space-y-2 text-sm">
+                  {threats.map((d, i) => (
+                    <li
+                      key={`t${i}`}
+                      className="flex items-center justify-between rounded-xl border border-border/60 px-3 py-2"
+                    >
+                      <span className="flex items-center gap-2">
+                        {d.level && <LevelBadge level={d.level} />}
+                        {d.threatLabel}
+                        {d.className.toLowerCase() !== d.threatLabel?.toLowerCase() && (
+                          <span className="text-xs text-muted-foreground">({d.className})</span>
+                        )}
+                      </span>
+                      <span className="font-mono text-xs">{(d.confidence * 100).toFixed(1)}%</span>
+                    </li>
+                  ))}
+                  {others.map((d, i) => (
+                    <li
+                      key={`o${i}`}
+                      className="flex items-center justify-between rounded-xl border border-dashed border-border/60 px-3 py-2 text-muted-foreground"
+                    >
+                      <span>{d.className}</span>
+                      <span className="font-mono text-xs">{(d.confidence * 100).toFixed(1)}%</span>
+                    </li>
+                  ))}
+                  {!result.detections.length && (
+                    <li className="text-muted-foreground">Nothing detected.</li>
+                  )}
+                </ul>
+                <p className="mt-3 text-[11px] text-muted-foreground">
+                  Grey = harmless or below that animal's confidence threshold (not alerted). Engine:{" "}
+                  {result.engine}.
+                </p>
+              </Panel>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

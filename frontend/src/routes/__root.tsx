@@ -79,17 +79,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ASTROX AI Drone Detection Dashboard" },
+      { title: "Madukkarai Animal Threat Watch" },
       {
         name: "description",
         content:
-          "Real-time YOLO11 drone detection command center with live webcam, video and analytics.",
+          "Elephant, big-cat, gaur and wild-boar alerts for Madukkarai, powered by YOLOE open-vocabulary detection.",
       },
-      { name: "author", content: "ASTROX AI" },
-      { property: "og:title", content: "ASTROX AI Drone Detection Dashboard" },
+      { name: "author", content: "ASTROX" },
+      { property: "og:title", content: "Madukkarai Animal Threat Watch" },
       {
         property: "og:description",
-        content: "Real-time YOLO11 aerial threat detection and monitoring console.",
+        content: "Animal-threat alerts with map, siren and SMS / WhatsApp / email notifications.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

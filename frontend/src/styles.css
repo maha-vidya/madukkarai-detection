@@ -228,3 +228,12 @@
 @utility scanline {
   animation: scan-sweep 3.5s linear infinite;
 }
+
+/* Active alert markers on the threat map */
+@keyframes threat-pulse {
+  0%, 100% { stroke-opacity: 1; stroke-width: 2; }
+  50% { stroke-opacity: 0.35; stroke-width: 8; }
+}
+.threat-pulse {
+  animation: threat-pulse 1.6s ease-in-out infinite;
+}
