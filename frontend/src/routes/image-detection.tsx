@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
-import { RotateCcw, Play, Download } from "lucide-react";
+import { RotateCcw, Play, Download, Search, X } from "lucide-react";
 import { Panel, PageHeader } from "@/components/ui-kit/Panel";
 import { UploadZone } from "@/components/ui-kit/UploadZone";
 import { DetectionTable } from "@/components/ui-kit/DetectionTable";
 import { LoadingSpinner } from "@/components/ui-kit/LoadingSpinner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { detectImage } from "@/api/detection";
 import type { Detection } from "@/lib/api";
 import { toast } from "sonner";
@@ -39,6 +40,9 @@ function ImageDetectionPage() {
   const [running, setRunning] = useState(false);
   const [results, setResults] = useState<Detection[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // Open-vocabulary search: comma-separated object names. Empty = default model.
+  const [prompt, setPrompt] = useState("");
+  const [lastMode, setLastMode] = useState<"default" | "prompt">("default");
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const handleFile = (file: File) => {
@@ -54,7 +58,7 @@ function ImageDetectionPage() {
     try {
       setRunning(true);
 
-      const response = await detectImage(selectedFile);
+      const response = await detectImage(selectedFile, prompt);
 
       const colors = [
           "#22c55e",
@@ -73,12 +77,17 @@ function ImageDetectionPage() {
       }));
 
       setResults(detections);
+      setLastMode(response.data.mode === "prompt" ? "prompt" : "default");
 
-      toast.success("Detection completed");
-    } catch (error) {
+      toast.success(
+        prompt.trim()
+          ? `Searched for: ${prompt.trim()} — ${detections.length} found`
+          : "Detection completed",
+      );
+    } catch (error: any) {
       console.error(error);
 
-      toast.error("Detection failed");
+      toast.error(error?.response?.data?.message || "Detection failed");
     } finally {
       setRunning(false);
     }
@@ -208,6 +217,65 @@ function ImageDetectionPage() {
         }
       />
 
+      <Panel
+        title="What should I look for?"
+        subtitle="Type any objects, separated by commas, to search with open-vocabulary AI (YOLOE). Leave empty to use the standard drone model."
+      >
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (preview && !running) run();
+          }}
+        >
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="e.g. car, person, boat, solar panel"
+              maxLength={500}
+              className="rounded-xl pl-9 pr-9"
+              aria-label="Objects to detect"
+            />
+            {prompt && (
+              <button
+                type="button"
+                onClick={() => setPrompt("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <Button type="submit" className="rounded-xl" disabled={!preview || running}>
+            <Search className="h-4 w-4" /> {prompt.trim() ? "Search" : "Detect all"}
+          </Button>
+        </form>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {["person", "car", "truck", "boat", "building", "tree", "swimming pool", "solar panel"].map(
+            (word) => (
+              <button
+                key={word}
+                type="button"
+                onClick={() =>
+                  setPrompt((p) => {
+                    const items = p.split(",").map((s) => s.trim()).filter(Boolean);
+                    return items.some((i) => i.toLowerCase() === word)
+                      ? p
+                      : [...items, word].join(", ");
+                  })
+                }
+                className="rounded-full border border-border/60 bg-background/30 px-3 py-1 text-xs text-muted-foreground transition hover:border-primary/60 hover:text-foreground"
+              >
+                + {word}
+              </button>
+            ),
+          )}
+        </div>
+      </Panel>
+
       {!preview ? (
         <UploadZone
           accept="image/*"
@@ -225,13 +293,17 @@ function ImageDetectionPage() {
               />
               {running && (
                   <div className="absolute inset-0 grid place-items-center bg-background/60">
-                      <LoadingSpinner label="Running YOLO11 inference..." />
+                      <LoadingSpinner label={prompt.trim() ? `Searching for: ${prompt.trim()}...` : "Running YOLO11 inference..."} />
                   </div>
               )}
             </div>
           </Panel>
 
-          <Panel title="Detection summary" delay={0.1}>
+          <Panel
+            title="Detection summary"
+            subtitle={lastMode === "prompt" ? "Mode: custom search (YOLOE)" : "Mode: standard model (YOLO11)"}
+            delay={0.1}
+          >
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-2xl border border-border/60 bg-background/30 p-3">
                 <dt className="text-[10px] tracking-[0.14em] text-muted-foreground uppercase">

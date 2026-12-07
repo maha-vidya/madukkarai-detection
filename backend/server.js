@@ -45,7 +45,6 @@ app.use(express.json());
 
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/uploads", express.static("uploads"));
 
 // =======================
 // API Routes
@@ -81,6 +80,20 @@ app.use((req, res) => {
     res.status(404).json({
         success: false,
         message: "Route Not Found"
+    });
+});
+
+// =======================
+// Error Handler (e.g. rejected / oversized uploads)
+// =======================
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+    const status = err.name === "MulterError" || err.message === "Only image files are allowed." ? 400 : 500;
+    if (status === 500) console.error(err);
+    res.status(status).json({
+        success: false,
+        message: status === 400 ? err.message : "Internal server error"
     });
 });
 

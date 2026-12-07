@@ -8,8 +8,6 @@ import jwt from "jsonwebtoken";
 
 export const login = async (req, res) => {
 
-    console.log("✅ Login API Hit");
-    console.log(req.body);
 
     try {
 
@@ -24,25 +22,22 @@ export const login = async (req, res) => {
 
         const user = await User.findOne({ email });
 
-        console.log("User Found:", user);
 
         if (!user) {
-            return res.status(404).json({
+            return res.status(401).json({
                 success: false,
-                message: "User not found."
+                message: "Invalid email or password."
             });
         }
 
-        console.log("Stored Password:", user.password);
 
         const isMatch = await bcrypt.compare(password, user.password);
 
-        console.log("Password Match:", isMatch);
 
         if (!isMatch) {
             return res.status(401).json({
                 success: false,
-                message: "Invalid password."
+                message: "Invalid email or password."
             });
         }
 
@@ -58,7 +53,6 @@ export const login = async (req, res) => {
             }
         );
 
-        console.log("Returning Success Response");
 
         return res.status(200).json({
             success: true,
