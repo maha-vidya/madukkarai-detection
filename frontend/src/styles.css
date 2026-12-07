@@ -1,0 +1,230 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.978 0.006 25);
+  --foreground: oklch(0.22 0.04 25);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.04 25);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.04 25);
+  --primary: oklch(0.52 0.22 27);
+  --primary-foreground: oklch(0.99 0.004 25);
+  --secondary: oklch(0.958 0.012 25);
+  --secondary-foreground: oklch(0.3 0.05 27);
+  --muted: oklch(0.958 0.012 25);
+  --muted-foreground: oklch(0.5 0.035 27);
+  --accent: oklch(0.64 0.19 35);
+  --accent-foreground: oklch(0.99 0.004 25);
+  --destructive: oklch(0.45 0.2 25);
+  --destructive-foreground: oklch(0.99 0.004 25);
+  --success: oklch(0.6 0.13 160);
+  --warning: oklch(0.72 0.15 66);
+  --border: oklch(0.42 0.05 27 / 16%);
+  --input: oklch(0.42 0.05 27 / 22%);
+  --ring: oklch(0.52 0.22 27);
+  --chart-1: oklch(0.52 0.22 27);
+  --chart-2: oklch(0.64 0.19 35);
+  --chart-3: oklch(0.72 0.15 45);
+  --chart-4: oklch(0.4 0.16 22);
+  --chart-5: oklch(0.8 0.09 30);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.3 0.04 27);
+  --sidebar-primary: oklch(0.52 0.22 27);
+  --sidebar-primary-foreground: oklch(0.99 0.004 25);
+  --sidebar-accent: oklch(0.958 0.014 25);
+  --sidebar-accent-foreground: oklch(0.22 0.04 25);
+  --sidebar-border: oklch(0.42 0.05 27 / 14%);
+  --sidebar-ring: oklch(0.52 0.22 27);
+
+  --glass-bg: oklch(1 0 0 / 94%);
+  --glass-border: oklch(0.42 0.05 27 / 14%);
+  --gradient-primary: linear-gradient(135deg, oklch(0.45 0.19 25), oklch(0.62 0.21 33));
+  --gradient-surface: linear-gradient(160deg, oklch(1 0 0), oklch(0.976 0.01 25));
+  --gradient-grid: radial-gradient(circle at 15% -8%, oklch(0.52 0.22 27 / 11%), transparent 58%),
+    radial-gradient(circle at 90% 0%, oklch(0.64 0.19 35 / 10%), transparent 55%);
+  --shadow-glow: 0 0 0 1px oklch(0.52 0.22 27 / 18%), 0 10px 26px -20px oklch(0.52 0.22 27 / 50%);
+  --shadow-soft: 0 1px 2px 0 oklch(0.22 0.04 25 / 7%), 0 10px 24px -20px oklch(0.22 0.04 25 / 28%);
+}
+
+@theme inline {
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@utility glass-panel {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(10px) saturate(115%);
+  box-shadow: var(--shadow-soft);
+}
+
+@utility glow-ring {
+  box-shadow: var(--shadow-glow);
+}
+
+@utility text-gradient {
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility grid-backdrop {
+  background-image: var(--gradient-grid);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    font-size: 18px;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 19px;
+    }
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    line-height: 1.6;
+  }
+
+  .font-normal,
+  .font-light {
+    font-weight: 600;
+  }
+
+  .font-medium {
+    font-weight: 650;
+  }
+
+  label,
+  th,
+  button {
+    font-weight: 700;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    font-weight: 750;
+  }
+
+  .text-xs {
+    font-size: 0.82rem;
+  }
+
+  .text-sm {
+    font-size: 0.94rem;
+  }
+
+  .text-\[10px\] {
+    font-size: 0.72rem;
+  }
+
+  .text-\[11px\] {
+    font-size: 0.8rem;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.52 0.22 27 / 42%);
+  }
+  100% {
+    box-shadow: 0 0 0 10px oklch(0.52 0.22 27 / 0%);
+  }
+}
+
+@utility pulse-dot {
+  animation: pulse-ring 1.8s ease-out infinite;
+}
+
+@keyframes scan-sweep {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(600%);
+  }
+}
+
+@utility scanline {
+  animation: scan-sweep 3.5s linear infinite;
+}

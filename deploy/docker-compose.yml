@@ -1,0 +1,58 @@
+services:
+  # Persistent storage for users, authentication claims, and telemetry history
+  # (Optional: Omit if using MongoDB Atlas cloud cluster)
+  mongodb:
+    image: mongo:7-jammy
+    container_name: astrox-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: astrox-drone-detection
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - astrox-net
+
+  # Central Node.js Express Application Gateway
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    container_name: astrox-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env.cloud.example
+    environment:
+      - PORT=5000
+      - NODE_ENV=production
+    depends_on:
+      - mongodb
+    volumes:
+      - backend_uploads:/app/uploads
+    networks:
+      - astrox-net
+
+  # Operator Command Console (React 19 / Vite UI served via Nginx)
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    container_name: astrox-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - astrox-net
+
+volumes:
+  mongo_data:
+  backend_uploads:
+
+networks:
+  astrox-net:
+    driver: bridge
