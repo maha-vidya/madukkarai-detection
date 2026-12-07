@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 
 import Alert from "../models/Alert.js";
 import Camera from "../models/Camera.js";
-import { DEFAULT_SEARCH, THREAT_LEVELS } from "../config/threats.js";
+import { DEFAULT_SEARCH, THREAT_LEVELS, levelRank } from "../config/threats.js";
 import {
     parseClasses,
     classifyDetections,
@@ -57,7 +57,42 @@ const createAlert = async ({ summary, camera, imageFrom, ext, frame, source, use
     return alert;
 };
 
-// POST /api/threat/detect   (multipart: file, classes?, cameraId?)
+const LIVE_MERGE_MINUTES = () => Number(process.env.LIVE_MERGE_MINUTES ?? 5);
+
+/**
+ * Live / video frames: if the same animal is still active at the same camera
+ * (seen within LIVE_MERGE_MINUTES), count another sighting on that alert
+ * instead of logging a new one every few seconds. Re-notifies only if the
+ * level went up.
+ */
+const mergeLiveSighting = async ({ summary, camera }) => {
+    const minutes = LIVE_MERGE_MINUTES();
+    if (!(minutes > 0)) return null;
+    const alert = await Alert.findOne({
+        status: "active",
+        camera: camera?._id ?? null,
+        primaryThreat: summary.primaryThreat,
+        lastSeenAt: { $gte: new Date(Date.now() - minutes * 60000) }
+    }).sort({ lastSeenAt: -1 });
+    if (!alert) return null;
+
+    const raised = levelRank(summary.level) > levelRank(alert.level);
+    alert.sightings = (alert.sightings || 1) + 1;
+    alert.lastSeenAt = new Date();
+    for (const [k, n] of Object.entries(summary.counts)) {
+        if (n > (alert.counts.get(k) ?? 0)) alert.counts.set(k, n);
+    }
+    if (raised) {
+        alert.level = summary.level;
+        alert.detections = summary.detections;
+    }
+    await alert.save();
+    if (raised) notifyAlert(alert).catch((e) => console.error("notifyAlert:", e.message));
+    return alert;
+};
+
+// POST /api/threat/detect   (multipart: file, classes?, cameraId?, mode?)
+// mode=live: frames from the Live & Video page (repeat sightings are merged).
 // YOLOE searches ONLY `classes` ("elephant, tiger"). Empty -> standard model.
 // An alarm is raised only for found classes that are configured threat animals.
 export const detectThreat = async (req, res) => {
@@ -87,8 +122,14 @@ export const detectThreat = async (req, res) => {
         const classified = classifyDetections(ai.detections, config);
         const summary = summarizeThreats(classified);
 
+        const live = req.body?.mode === "live";
         let alert = null;
-        if (summary) {
+        let merged = false;
+        if (summary && live) {
+            alert = await mergeLiveSighting({ summary, camera });
+            merged = Boolean(alert);
+        }
+        if (summary && !alert) {
             const ext = path.extname(req.file.originalname || "").toLowerCase().match(/^\.(jpe?g|png|webp|bmp)$/)
                 ? path.extname(req.file.originalname).toLowerCase()
                 : ".jpg";
@@ -98,7 +139,7 @@ export const detectThreat = async (req, res) => {
                 imageFrom: req.file.path,
                 ext,
                 frame: { w: ai.frame_w, h: ai.frame_h },
-                source: "upload",
+                source: live ? "live" : "upload",
                 user: req.user
             });
             moved = true;
@@ -110,6 +151,7 @@ export const detectThreat = async (req, res) => {
                 ? { level: summary.level, primaryThreat: summary.primaryThreat, primaryLabel: summary.primaryLabel, counts: summary.counts }
                 : null,
             alertId: alert?._id ?? null,
+            merged,
             detections: classified,
             prompt: classes,
             frame: { w: ai.frame_w, h: ai.frame_h },

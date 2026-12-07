@@ -22,7 +22,7 @@ import { LevelBadge } from "@/components/threat/LevelBadge";
 import { notifyAlertsChanged } from "@/components/threat/AlertWatcher";
 import { LEVEL_COLOR, countsText } from "@/lib/threat-ui";
 
-export const Route = createFileRoute("/image-detection")({
+export const Route = createFileRoute("/detect")({
   head: () => ({
     meta: [
       { title: "Detect | Madukkarai Animal Threat Watch" },

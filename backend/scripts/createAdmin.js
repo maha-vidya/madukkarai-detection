@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 import bcrypt from "bcryptjs";
 
-import connectDB from "../config/db.js";
+import mongoose from "mongoose";
 import User from "../models/User.js";
 
 dotenv.config();
@@ -22,10 +22,23 @@ const createAdmin = async () => {
     }
 
     try {
-        await connectDB();
+        try {
+            await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 5000 });
+        } catch (error) {
+            console.error(`❌ Cannot reach MongoDB at ${process.env.MONGO_URI}: ${error.message}`);
+            console.error("Start MongoDB first (see README), then run this again.");
+            process.exit(1);
+        }
 
-        if (await User.findOne({ email })) {
-            console.log(`✅ Admin ${email} already exists`);
+        const existing = await User.findOne({ email });
+        if (existing) {
+            if (process.argv.includes("--reset-password")) {
+                existing.password = await bcrypt.hash(password, 10);
+                await existing.save();
+                console.log(`✅ Password for ${email} reset to ADMIN_PASSWORD`);
+            } else {
+                console.log(`✅ Admin ${email} already exists (password unchanged; add --reset-password to reset it)`);
+            }
             process.exit(0);
         }
 

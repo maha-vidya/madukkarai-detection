@@ -25,6 +25,8 @@ const toJSON = (a) => ({
     acknowledgedAt: a.acknowledgedAt,
     note: a.note,
     notifications: a.notifications,
+    sightings: a.sightings ?? 1,
+    lastSeenAt: a.lastSeenAt ?? a.createdAt,
     createdAt: a.createdAt
 });
 

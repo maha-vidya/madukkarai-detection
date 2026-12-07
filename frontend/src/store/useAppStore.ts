@@ -63,6 +63,8 @@ interface AppState {
   setUserEmail: (email: string) => void;
   backendStatus: BackendStatus;
   backendTelemetry: BackendTelemetry;
+  /** Last /api/health answer (null while offline). */
+  health: HealthResponse | null;
   setBackendStatus: (s: BackendStatus) => void;
   setBackendHealth: (h: HealthResponse | null) => void;
   cameraStatus: CameraStatus;
@@ -124,7 +126,11 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   signIn: (email) =>
     set(() => {
-      const name = email.split("@")[0]?.replace(/[._-]+/g, " ").trim() || "Operator";
+      const name =
+        email
+          .split("@")[0]
+          ?.replace(/[._-]+/g, " ")
+          .trim() || "Operator";
       const pretty = name.replace(/\b\w/g, (c) => c.toUpperCase());
       if (typeof window !== "undefined") {
         window.localStorage.setItem(AUTH_KEY, JSON.stringify({ name: pretty, email }));
@@ -186,12 +192,14 @@ export const useAppStore = create<AppState>((set) => ({
       return { user: { name: trimmed, role: "Console user", initials } };
     }),
   backendStatus: "connecting",
+  health: null,
   backendTelemetry: { model: null, device: null, gpuUsage: null, fps: null },
   setBackendStatus: (backendStatus) => set({ backendStatus }),
   setBackendHealth: (h) =>
     set(
       h
         ? {
+            health: h,
             backendStatus: "online",
             backendTelemetry: {
               model: h.model ?? null,
@@ -201,6 +209,7 @@ export const useAppStore = create<AppState>((set) => ({
             },
           }
         : {
+            health: null,
             backendStatus: "offline",
             backendTelemetry: { model: null, device: null, gpuUsage: null, fps: null },
           },

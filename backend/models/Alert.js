@@ -33,7 +33,10 @@ const alertSchema = new mongoose.Schema(
         counts: { type: Map, of: Number, default: {} },
         detections: [threatDetectionSchema],
 
-        source: { type: String, enum: ["upload", "ingest"], default: "upload" },
+        source: { type: String, enum: ["upload", "live", "ingest"], default: "upload" },
+        // Live / video scanning: repeat sightings update one alert instead of creating many.
+        sightings: { type: Number, default: 1 },
+        lastSeenAt: { type: Date, default: Date.now },
         camera: { type: mongoose.Schema.Types.ObjectId, ref: "Camera", default: null, index: true },
         cameraName: { type: String, default: "" },
         location: { lat: Number, lng: Number },

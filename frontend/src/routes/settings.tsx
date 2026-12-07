@@ -1,249 +1,236 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RotateCcw, Save } from "lucide-react";
+import { useEffect, useState } from "react";
+import { KeyRound, Save, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import { Panel, PageHeader } from "@/components/ui-kit/Panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import api from "@/api/axios";
+import { apiError } from "@/api/threat";
+import { getAuthToken } from "@/lib/auth-token";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
-import { DEFAULT_API_BASE_URL, getApiBaseUrl } from "@/lib/api";
-import { toast } from "sonner";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
-      { title: "Settings | ASTROX AI" },
-      {
-        name: "description",
-        content:
-          "Configure model, backend, camera, notification and appearance settings for the ASTROX detection pipeline.",
-      },
-      { property: "og:title", content: "Settings | ASTROX AI" },
-      {
-        property: "og:description",
-        content: "Model, backend, camera and appearance configuration.",
-      },
+      { title: "Settings | Madukkarai Animal Threat Watch" },
+      { name: "description", content: "Account, password and system status." },
     ],
   }),
   component: SettingsPage,
 });
 
+const auth = () => ({ Authorization: `Bearer ${getAuthToken() ?? ""}` });
+
 function SettingsPage() {
-  const { settings, updateSettings, resetSettings } = useAppStore();
+  const user = useAppStore((s) => s.user);
+  const setUserName = useAppStore((s) => s.setUserName);
+  const userEmail = useAppStore((s) => s.userEmail);
+  const setUserEmail = useAppStore((s) => s.setUserEmail);
   const backendStatus = useAppStore((s) => s.backendStatus);
+  const health = useAppStore((s) => s.health);
+
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(userEmail);
+  const [savingEmail, setSavingEmail] = useState(false);
+
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [savingPw, setSavingPw] = useState(false);
+
+  useEffect(() => {
+    api
+      .get<{ user: { email: string } }>("/auth/profile", { headers: auth() })
+      .then(({ data }) => {
+        setEmail(data.user.email);
+        setUserEmail(data.user.email);
+      })
+      .catch(() => {});
+  }, [setUserEmail]);
+
+  const saveEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingEmail(true);
+    try {
+      const { data } = await api.put<{ user: { email: string } }>(
+        "/auth/profile",
+        { email: email.trim() },
+        { headers: auth() },
+      );
+      setUserEmail(data.user.email);
+      toast.success("Email saved");
+    } catch (err) {
+      toast.error(apiError(err, "Could not save email"));
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const changePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (next.length < 10) return toast.error("New password must be at least 10 characters.");
+    if (next !== confirm) return toast.error("New password and confirmation do not match.");
+    setSavingPw(true);
+    try {
+      await api.put(
+        "/auth/change-password",
+        { oldPassword: current, newPassword: next },
+        { headers: auth() },
+      );
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      toast.success("Password changed");
+    } catch (err) {
+      toast.error(apiError(err, "Could not change password"));
+    } finally {
+      setSavingPw(false);
+    }
+  };
+
+  const server = backendStatus === "online";
+  const status: [string, boolean, string][] = [
+    [
+      "Server (backend)",
+      server,
+      server ? "Online" : "Offline — start it with npm run dev in backend/",
+    ],
+    [
+      "Database (MongoDB)",
+      server && health?.database === "connected",
+      server && health?.database === "connected" ? "Connected" : "Not connected — start MongoDB",
+    ],
+    [
+      "AI service",
+      server && health?.ai?.status === "online",
+      server && health?.ai?.status === "online"
+        ? `Online${health.ai.yoloe ? " · YOLOE ready" : " · YOLOE not enabled"}`
+        : "Offline — start the AI service on port 8000",
+    ],
+  ];
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="Settings"
-        description="Runtime configuration for the YOLO11 detection service."
-        actions={
-          <>
-            <Button
-              className="rounded-xl"
-              onClick={() => {
-                updateSettings({ apiEndpoint: settings.apiEndpoint });
-                toast.success(`Settings saved · API endpoint ${getApiBaseUrl()}`);
-              }}
-            >
-              <Save className="h-4 w-4" /> Save
-            </Button>
-            <Button
-              variant="outline"
-              className="rounded-xl"
-              onClick={() => {
-                resetSettings();
-                toast("Settings restored to defaults");
-              }}
-            >
-              <RotateCcw className="h-4 w-4" /> Reset
-            </Button>
-          </>
-        }
+        description="Your account, and whether every part of the system is running."
       />
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Panel title="Model settings">
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Model version</Label>
-              <Select
-                value={settings.modelVersion}
-                onValueChange={(v) => updateSettings({ modelVersion: v })}
-              >
-                <SelectTrigger className="rounded-xl bg-background/40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["YOLO11-n", "YOLO11-s", "YOLO11-m", "YOLO11-x"].map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <Label className="text-muted-foreground">Confidence threshold</Label>
-                <span className="font-mono">{settings.confidence.toFixed(2)}</span>
-              </div>
-              <Slider
-                value={[settings.confidence * 100]}
-                max={100}
-                onValueChange={(v) => updateSettings({ confidence: v[0] / 100 })}
-              />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <Label className="text-muted-foreground">IOU threshold</Label>
-                <span className="font-mono">{settings.iou.toFixed(2)}</span>
-              </div>
-              <Slider
-                value={[settings.iou * 100]}
-                max={100}
-                onValueChange={(v) => updateSettings({ iou: v[0] / 100 })}
-              />
-            </div>
-          </div>
-        </Panel>
-
-        <Panel title="Backend settings" delay={0.06}>
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">API endpoint</Label>
-              <Input
-                value={settings.apiEndpoint}
-                onChange={(e) => updateSettings({ apiEndpoint: e.target.value })}
-                className="rounded-xl bg-background/40 font-mono text-sm"
-              />
-              <p className="font-mono text-[10px] text-muted-foreground">
-                Default from VITE_API_BASE_URL ({DEFAULT_API_BASE_URL}) · status: {backendStatus}
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Inference device</Label>
-              <Select value={settings.device} onValueChange={(v) => updateSettings({ device: v })}>
-                <SelectTrigger className="rounded-xl bg-background/40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["CUDA:0", "CUDA:1", "CPU", "TensorRT"].map((d) => (
-                    <SelectItem key={d} value={d}>
-                      {d}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </Panel>
-
-        <Panel title="Camera settings" delay={0.1}>
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Default camera</Label>
-              <Select value={settings.camera} onValueChange={(v) => updateSettings({ camera: v })}>
-                <SelectTrigger className="rounded-xl bg-background/40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["Front Turret Cam", "Perimeter East", "Sky Watch"].map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Image resolution</Label>
-                <Select
-                  value={settings.imageResolution}
-                  onValueChange={(v) => updateSettings({ imageResolution: v })}
-                >
-                  <SelectTrigger className="rounded-xl bg-background/40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {["640x640", "1280x720", "1920x1080"].map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {r}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs text-muted-foreground">Video resolution</Label>
-                <Select
-                  value={settings.videoResolution}
-                  onValueChange={(v) => updateSettings({ videoResolution: v })}
-                >
-                  <SelectTrigger className="rounded-xl bg-background/40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {["1280x720", "1920x1080", "2560x1440"].map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {r}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-        </Panel>
-
-        <Panel title="Notifications" delay={0.14}>
+        <Panel title="Account">
           <div className="space-y-4">
-            {[
-              ["Desktop notifications", "desktopNotifications"],
-              ["Sound alerts", "soundAlerts"],
-              ["Email reports", "emailReports"],
-            ].map(([label, key]) => (
-              <div key={key} className="flex items-center justify-between">
-                <Label className="text-sm">{label}</Label>
-                <Switch
-                  checked={settings[key as "soundAlerts"]}
-                  onCheckedChange={(v) => updateSettings({ [key as string]: v })}
+            <form
+              className="space-y-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setUserName(name);
+                toast.success("Name saved");
+              }}
+            >
+              <Label htmlFor="name">Display name (this device)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="rounded-xl"
+                  maxLength={60}
+                />
+                <Button type="submit" variant="outline" className="rounded-xl">
+                  <UserRound className="h-4 w-4" /> Save
+                </Button>
+              </div>
+            </form>
+            <form className="space-y-1.5" onSubmit={saveEmail}>
+              <Label htmlFor="email">Login email</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="rounded-xl"
+                  required
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="rounded-xl"
+                  disabled={savingEmail}
+                >
+                  <Save className="h-4 w-4" /> Save
+                </Button>
+              </div>
+            </form>
+          </div>
+        </Panel>
+
+        <Panel title="Change password">
+          <form className="space-y-3" onSubmit={changePassword}>
+            <div className="space-y-1.5">
+              <Label htmlFor="pw-current">Current password</Label>
+              <Input
+                id="pw-current"
+                type="password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(e) => setCurrent(e.target.value)}
+                className="rounded-xl"
+                required
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="pw-new">New password (10+ characters)</Label>
+                <Input
+                  id="pw-new"
+                  type="password"
+                  autoComplete="new-password"
+                  value={next}
+                  onChange={(e) => setNext(e.target.value)}
+                  className="rounded-xl"
+                  required
                 />
               </div>
-            ))}
-          </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pw-confirm">Repeat new password</Label>
+                <Input
+                  id="pw-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  className="rounded-xl"
+                  required
+                />
+              </div>
+            </div>
+            <Button type="submit" className="rounded-xl" disabled={savingPw}>
+              <KeyRound className="h-4 w-4" /> Change password
+            </Button>
+          </form>
         </Panel>
 
-        <Panel title="Appearance" delay={0.18} className="lg:col-span-2">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Language</Label>
-              <Select
-                value={settings.language}
-                onValueChange={(v) => updateSettings({ language: v })}
+        <Panel title="System status" subtitle="Checked every 15 seconds">
+          <ul className="space-y-2 text-sm">
+            {status.map(([label, ok, text]) => (
+              <li
+                key={label}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border/60 px-3 py-2"
               >
-                <SelectTrigger className="rounded-xl bg-background/40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["English", "বাংলা", "Deutsch", "Français"].map((l) => (
-                    <SelectItem key={l} value={l}>
-                      {l}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+                <span className="flex items-center gap-2 font-medium">
+                  <span
+                    className={cn("h-2.5 w-2.5 rounded-full", ok ? "bg-success" : "bg-destructive")}
+                  />
+                  {label}
+                </span>
+                <span className="text-right text-xs text-muted-foreground">{text}</span>
+              </li>
+            ))}
+          </ul>
         </Panel>
       </div>
     </div>

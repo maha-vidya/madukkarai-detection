@@ -98,8 +98,15 @@ export const updateProfile = async (req, res) => {
             });
         }
 
-        if (email) {
-            user.email = email;
+        if (email !== undefined) {
+            const next = String(email).trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next)) {
+                return res.status(400).json({ success: false, message: "Enter a valid email address." });
+            }
+            if (next !== user.email && (await User.exists({ email: next }))) {
+                return res.status(409).json({ success: false, message: "That email is already used by another account." });
+            }
+            user.email = next;
         }
 
         await user.save();
@@ -144,6 +151,10 @@ export const changePassword = async (req, res) => {
                 message: "Old and new password are required."
             });
 
+        }
+
+        if (String(newPassword).length < 10) {
+            return res.status(400).json({ success: false, message: "New password must be at least 10 characters." });
         }
 
         const user = await User.findById(req.user.id);

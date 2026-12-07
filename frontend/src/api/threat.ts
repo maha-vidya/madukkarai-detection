@@ -42,6 +42,8 @@ export interface ThreatDetectResponse {
     counts: Record<string, number>;
   } | null;
   alertId: string | null;
+  /** Live mode: this frame was added to an existing alert as another sighting. */
+  merged?: boolean;
   detections: ClassifiedDetection[];
   prompt: string[];
   frame: { w?: number; h?: number };
@@ -76,7 +78,9 @@ export interface ThreatAlert {
   primaryLabel: string;
   counts: Record<string, number>;
   detections: ClassifiedDetection[];
-  source: "upload" | "ingest";
+  source: "upload" | "live" | "ingest";
+  sightings: number;
+  lastSeenAt: string;
   cameraId: string | null;
   cameraName: string;
   location: LatLng | null;
@@ -102,20 +106,35 @@ export interface AlertStats {
 
 const auth = () => ({ Authorization: `Bearer ${getAuthToken() ?? ""}` });
 
-/** Error message from a failed API call, for toasts. */
-export const apiError = (e: unknown, fallback = "Request failed") =>
-  (e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? fallback;
+/** Error message from a failed API call, for toasts: says *why* it failed. */
+export const apiError = (e: unknown, fallback = "Request failed") => {
+  const err = e as {
+    code?: string;
+    response?: { status?: number; data?: { message?: string } };
+  };
+  if (err?.response?.data?.message) return err.response.data.message;
+  if (err?.code === "ECONNABORTED") return `${fallback}: the server took too long to answer.`;
+  if (!err?.response) {
+    return `${fallback}: cannot reach the server at ${api.defaults.baseURL}. Is the backend running?`;
+  }
+  return `${fallback} (HTTP ${err.response.status}).`;
+};
 
 export const threatApi = {
   /** `classes`: exactly what YOLOE should search ("elephant, tiger"). Empty = standard model. */
-  detect: (file: File, opts: { cameraId?: string; classes?: string } = {}) => {
+  detect: (
+    file: File,
+    opts: { cameraId?: string; classes?: string; live?: boolean; signal?: AbortSignal } = {},
+  ) => {
     const form = new FormData();
     form.append("file", file);
     if (opts.cameraId) form.append("cameraId", opts.cameraId);
     if (opts.classes?.trim()) form.append("classes", opts.classes.trim());
+    if (opts.live) form.append("mode", "live");
     return api.post<ThreatDetectResponse>("/threat/detect", form, {
       headers: { ...auth(), "Content-Type": "multipart/form-data" },
       timeout: 130000, // the first YOLOE call loads the model
+      signal: opts.signal,
     });
   },
   getConfig: () =>

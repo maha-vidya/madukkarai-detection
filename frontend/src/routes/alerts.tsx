@@ -260,6 +260,17 @@ function AlertRow({
         >
           {timeAgo(a.createdAt)}
         </span>
+        {a.sightings > 1 && (
+          <span
+            className="rounded-full border border-border/70 px-2 py-0.5 text-xs"
+            title={`Last seen ${new Date(a.lastSeenAt).toLocaleString("en-IN")}`}
+          >
+            seen {a.sightings}× · last {timeAgo(a.lastSeenAt)}
+          </span>
+        )}
+        {a.source === "live" && (
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">live</span>
+        )}
         <span className="ml-auto flex items-center gap-2">
           <NotificationIcons list={a.notifications} />
           <span

@@ -1,32 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  BellRing,
-  Map as MapIcon,
-  ScanSearch,
-  BarChart3,
-  Gauge,
-  History,
-  Radar,
-  Settings,
-  Video,
-  Webcam,
-  UserRound,
-  ChevronLeft,
-} from "lucide-react";
+import { BellRing, ScanSearch, Gauge, Radar, Settings, Video, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
 
 export const navItems = [
   { to: "/", label: "Dashboard", icon: Gauge },
-  { to: "/image-detection", label: "Detect", icon: ScanSearch },
+  { to: "/detect", label: "Detect (image)", icon: ScanSearch },
+  { to: "/monitor", label: "Live & Video", icon: Video },
   { to: "/alerts", label: "Alerts & Cameras", icon: BellRing },
-  { to: "/threat-map", label: "Threat Map", icon: MapIcon },
-  { to: "/video-detection", label: "Video Detection", icon: Video },
-  { to: "/webcam", label: "Live Webcam", icon: Webcam },
-  { to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/history", label: "History & Saved", icon: History },
-  { to: "/profile", label: "Profile", icon: UserRound },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 

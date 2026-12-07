@@ -12,7 +12,6 @@ export function useBackendHealth(intervalMs = 15000) {
     let cancelled = false;
 
     const check = async () => {
-      if (!cancelled) setBackendStatus("connecting");
       try {
         const res = await api.health();
         if (!cancelled) setBackendHealth(res.data ?? null);
@@ -21,6 +20,7 @@ export function useBackendHealth(intervalMs = 15000) {
       }
     };
 
+    setBackendStatus("connecting");
     check();
     const id = setInterval(check, intervalMs);
     return () => {

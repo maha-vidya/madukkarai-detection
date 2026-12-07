@@ -56,35 +56,10 @@ export interface HealthResponse {
   device: string;
   gpu_usage?: number;
   fps?: number;
+  database?: "connected" | "disconnected";
+  ai?: { status: "online" | "offline"; model?: string; yoloe?: boolean };
 }
 
 export const api = {
   health: () => apiClient.get<HealthResponse>("/api/health", { timeout: 5000 }),
-  detectImage: (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-
-    return apiClient.post("/api/detection/image", form, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
-  },
-  detectVideo: (file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    return apiClient.post("/detect/video", form, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-  },
-  startWebcam: () => apiClient.get("/webcam/start"),
-  stopWebcam: () => apiClient.get("/webcam/stop"),
-  getDetections: (params?: Record<string, unknown>) => apiClient.get("/detections", { params }),
-  getAnalytics: (range: string) => apiClient.get("/analytics", { params: { range } }),
-  getSettings: () => apiClient.get("/settings"),
-  saveSettings: (payload: unknown) => apiClient.post("/settings", payload),
-  updateProfile: (payload: { email: string; name?: string }) =>
-    apiClient.put<ProfileResponse>("/api/auth/profile", payload),
-  changePassword: (payload: { current_password: string; new_password: string }) =>
-    apiClient.put("/api/auth/change-password", payload),
 };

@@ -1,4 +1,5 @@
 import { loginUser } from "@/api/auth";
+import { apiError } from "@/api/threat";
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
@@ -14,8 +15,7 @@ export const Route = createFileRoute("/login")({
       { title: "Sign In | Madukkarai Animal Threat Watch" },
       {
         name: "description",
-        content:
-          "Sign in to the Madukkarai animal-threat alert console.",
+        content: "Sign in to the Madukkarai animal-threat alert console.",
       },
       {
         property: "og:title",
@@ -23,8 +23,7 @@ export const Route = createFileRoute("/login")({
       },
       {
         property: "og:description",
-        content:
-          "Secure operator access to the Madukkarai animal-threat alert console.",
+        content: "Secure operator access to the Madukkarai animal-threat alert console.",
       },
     ],
   }),
@@ -70,14 +69,8 @@ function LoginPage() {
         to: "/",
         replace: true,
       });
-    } catch (error: any) {
-      console.error("Login Error:", error);
-
-      if (error.response) {
-        setError(error.response.data?.message || "Backend Error");
-      } else {
-        setError(error.message || "Cannot connect to backend.");
-      }
+    } catch (error) {
+      setError(apiError(error, "Login failed"));
     } finally {
       setBusy(false);
     }
@@ -100,19 +93,13 @@ function LoginPage() {
           </span>
 
           <div className="min-w-0">
-            <h1 className="truncate font-display text-lg font-semibold">
-              MADUKKARAI
-            </h1>
+            <h1 className="truncate font-display text-lg font-semibold">MADUKKARAI</h1>
 
-            <p className="truncate text-xs text-muted-foreground">
-              Animal Threat Watch
-            </p>
+            <p className="truncate text-xs text-muted-foreground">Animal Threat Watch</p>
           </div>
         </div>
 
-        <p className="mt-6 text-sm text-muted-foreground">
-          Sign in to open the mission dashboard.
-        </p>
+        <p className="mt-6 text-sm text-muted-foreground">Sign in to open the mission dashboard.</p>
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4">
           <div className="space-y-1.5">
@@ -157,7 +144,8 @@ function LoginPage() {
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Demo access only — credentials are validated in the browser and no account is created. Connect a backend to enable real authentication.
+            Demo access only — credentials are validated in the browser and no account is created.
+            Connect a backend to enable real authentication.
           </p>
         </div>
       </motion.div>

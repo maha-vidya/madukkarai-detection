@@ -1,6 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import mongoose from "mongoose";
 
 import connectDB from "./config/db.js";
 
@@ -9,8 +10,6 @@ import connectDB from "./config/db.js";
 // =======================
 
 import authRoutes from "./routes/auth.routes.js";
-import dashboardRoutes from "./routes/dashboard.routes.js";
-import detectionRoutes from "./routes/detection.routes.js";
 import threatRoutes from "./routes/threat.routes.js";
 import alertRoutes from "./routes/alert.routes.js";
 import cameraRoutes from "./routes/camera.routes.js";
@@ -52,11 +51,16 @@ app.use(express.urlencoded({ extended: true }));
 // API Routes
 // =======================
 
+// Without a database nothing can be saved: say so clearly instead of hanging.
+app.use("/api", (req, res, next) => {
+    if (req.path.startsWith("/health") || mongoose.connection.readyState === 1) return next();
+    res.status(503).json({
+        success: false,
+        message: "Database not connected. Start MongoDB (see README), the backend reconnects by itself."
+    });
+});
+
 app.use("/api/auth", authRoutes);
-
-app.use("/api/dashboard", dashboardRoutes);
-
-app.use("/api/detection", detectionRoutes);
 
 app.use("/api/threat", threatRoutes);
 

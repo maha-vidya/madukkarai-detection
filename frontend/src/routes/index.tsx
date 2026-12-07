@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, Camera as CameraIcon, CalendarClock, ScanSearch, Siren } from "lucide-react";
+import {
+  BellRing,
+  Camera as CameraIcon,
+  CalendarClock,
+  ScanSearch,
+  Siren,
+  Video,
+} from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { StatCard } from "@/components/ui-kit/StatCard";
 import { Panel, PageHeader } from "@/components/ui-kit/Panel";
@@ -79,8 +86,13 @@ function Dashboard() {
         actions={
           <>
             <Button asChild className="rounded-xl">
-              <Link to="/image-detection">
+              <Link to="/detect">
                 <ScanSearch className="h-4 w-4" /> Check an image
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="rounded-xl">
+              <Link to="/monitor">
+                <Video className="h-4 w-4" /> Live &amp; Video
               </Link>
             </Button>
             <Button asChild variant="outline" className="rounded-xl">
@@ -123,7 +135,7 @@ function Dashboard() {
         />
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[3fr_2fr]">
         <Panel title="Map — last 7 days" bodyClassName="p-2 sm:p-3">
           {center && (
             <ThreatMap
