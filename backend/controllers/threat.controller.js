@@ -1,0 +1,180 @@
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import mongoose from "mongoose";
+
+import Alert from "../models/Alert.js";
+import Camera from "../models/Camera.js";
+import { THREAT_LEVELS } from "../config/threats.js";
+import {
+    buildPrompt,
+    classifyDetections,
+    getConfig,
+    saveConfig,
+    summarizeThreats,
+    validateConfig
+} from "../services/threat.service.js";
+import { notifyAlert, channelStatus } from "../services/notify.service.js";
+import { detectFile, aiErrorResponse } from "../services/yolo.service.js";
+
+export const ALERT_IMAGE_DIR = path.resolve("uploads", "alerts");
+
+const parseExtra = (raw) =>
+    typeof raw === "string"
+        ? raw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5)
+        : [];
+
+const findCamera = async (cameraId) => {
+    if (!cameraId) return null;
+    if (!mongoose.isValidObjectId(cameraId)) return undefined;
+    return (await Camera.findById(cameraId).lean()) ?? undefined;
+};
+
+/**
+ * Create the alert (and keep the evidence image) when there is a threat.
+ * imageFrom: path of a temp file to move into uploads/alerts, or a Buffer.
+ */
+const createAlert = async ({ summary, camera, imageFrom, ext, frame, source, user }) => {
+    let imageFile = "";
+    if (imageFrom) {
+        await fs.promises.mkdir(ALERT_IMAGE_DIR, { recursive: true });
+        imageFile = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
+        const dest = path.join(ALERT_IMAGE_DIR, imageFile);
+        if (Buffer.isBuffer(imageFrom)) await fs.promises.writeFile(dest, imageFrom);
+        else await fs.promises.rename(imageFrom, dest);
+    }
+
+    const alert = await Alert.create({
+        ...summary,
+        source,
+        camera: camera?._id ?? null,
+        cameraName: camera?.name ?? "",
+        location: camera?.location,
+        imageFile,
+        imageWidth: frame?.w,
+        imageHeight: frame?.h,
+        createdBy: user?.email ?? ""
+    });
+
+    // Notify in the background: the operator gets the alarm immediately.
+    notifyAlert(alert).catch((e) => console.error("notifyAlert:", e.message));
+
+    return alert;
+};
+
+// POST /api/threat/detect   (multipart: file, cameraId?, extra?)
+export const detectThreat = async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ success: false, message: "No image uploaded." });
+    }
+
+    let moved = false;
+    try {
+        const camera = await findCamera(req.body?.cameraId);
+        if (camera === undefined) {
+            return res.status(400).json({ success: false, message: "Unknown camera." });
+        }
+
+        const config = await getConfig();
+        const classes = buildPrompt(config, parseExtra(req.body?.extra));
+
+        let ai;
+        try {
+            ai = await detectFile(req.file, classes);
+        } catch (error) {
+            const { status, message } = aiErrorResponse(error);
+            console.error("Threat detection failed:", error.message);
+            return res.status(status).json({ success: false, message });
+        }
+
+        const classified = classifyDetections(ai.detections, config);
+        const summary = summarizeThreats(classified);
+
+        let alert = null;
+        if (summary) {
+            const ext = path.extname(req.file.originalname || "").toLowerCase().match(/^\.(jpe?g|png|webp|bmp)$/)
+                ? path.extname(req.file.originalname).toLowerCase()
+                : ".jpg";
+            alert = await createAlert({
+                summary,
+                camera,
+                imageFrom: req.file.path,
+                ext,
+                frame: { w: ai.frame_w, h: ai.frame_h },
+                source: "upload",
+                user: req.user
+            });
+            moved = true;
+        }
+
+        return res.status(200).json({
+            success: true,
+            threat: summary
+                ? { level: summary.level, primaryThreat: summary.primaryThreat, primaryLabel: summary.primaryLabel, counts: summary.counts }
+                : null,
+            alertId: alert?._id ?? null,
+            detections: classified,
+            prompt: classes,
+            frame: { w: ai.frame_w, h: ai.frame_h },
+            engine: ai.engine ?? "unknown"
+        });
+    } finally {
+        if (!moved) fs.promises.unlink(req.file.path).catch(() => {});
+    }
+};
+
+// POST /api/threat/ingest   (JSON, header X-Ingest-Key)
+// For live cameras / the AI service to push detections without a user login:
+// { cameraId, detections: [{class, confidence, bbox}], frameW?, frameH?, imageBase64? }
+export const ingestDetections = async (req, res) => {
+    const camera = await findCamera(req.body?.cameraId);
+    if (camera === undefined) {
+        return res.status(400).json({ success: false, message: "Unknown camera." });
+    }
+
+    const config = await getConfig();
+    const classified = classifyDetections(req.body?.detections, config);
+    const summary = summarizeThreats(classified);
+    if (!summary) return res.status(200).json({ success: true, threat: null, alertId: null });
+
+    let image = null;
+    let ext = ".jpg";
+    if (typeof req.body?.imageBase64 === "string" && req.body.imageBase64.length) {
+        image = Buffer.from(req.body.imageBase64.replace(/^data:image\/\w+;base64,/, ""), "base64");
+        const jpeg = image[0] === 0xff && image[1] === 0xd8;
+        const png = image[0] === 0x89 && image[1] === 0x50;
+        if (!jpeg && !png) return res.status(400).json({ success: false, message: "imageBase64 must be a JPEG or PNG." });
+        ext = jpeg ? ".jpg" : ".png";
+    }
+
+    const alert = await createAlert({
+        summary,
+        camera,
+        imageFrom: image,
+        ext,
+        frame: { w: Number(req.body.frameW) || undefined, h: Number(req.body.frameH) || undefined },
+        source: "ingest"
+    });
+
+    return res.status(201).json({ success: true, threat: { level: summary.level, primaryThreat: summary.primaryThreat }, alertId: alert._id });
+};
+
+// GET /api/threat/config
+export const getThreatConfig = async (req, res) => {
+    const config = await getConfig();
+    const ch = channelStatus();
+    res.json({
+        success: true,
+        config,
+        levels: THREAT_LEVELS,
+        notifications: { email: ch.email, sms: ch.sms, whatsapp: ch.whatsapp, minLevel: ch.minLevel, cooldownMinutes: ch.cooldownMinutes }
+    });
+};
+
+// PUT /api/threat/config   (admin)
+export const updateThreatConfig = async (req, res) => {
+    const { config, error, warning } = validateConfig(req.body);
+    if (error) return res.status(400).json({ success: false, message: error });
+    await saveConfig(config);
+    res.json({ success: true, config, warning });
+};

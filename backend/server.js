@@ -11,11 +11,10 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/auth.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
 import detectionRoutes from "./routes/detection.routes.js";
-
-// import userRoutes from "./routes/user.routes.js";
-// import detectionRoutes from "./routes/detection.routes.js";
-// import historyRoutes from "./routes/history.routes.js";
-// import healthRoutes from "./routes/health.routes.js";
+import threatRoutes from "./routes/threat.routes.js";
+import alertRoutes from "./routes/alert.routes.js";
+import cameraRoutes from "./routes/camera.routes.js";
+import healthRoutes from "./routes/health.routes.js";
 
 // =======================
 // Load Environment Variables
@@ -39,7 +38,10 @@ const app = express();
 // Middleware
 // =======================
 
-app.use(cors());
+// CORS_ORIGINS: comma-separated list of allowed frontend origins.
+// Unset (local development) = allow any origin.
+const corsOrigins = (process.env.CORS_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+app.use(cors(corsOrigins.length ? { origin: corsOrigins } : undefined));
 
 app.use(express.json());
 
@@ -56,9 +58,13 @@ app.use("/api/dashboard", dashboardRoutes);
 
 app.use("/api/detection", detectionRoutes);
 
-// app.use("/api/users", userRoutes);
-// app.use("/api/history", historyRoutes);
-// app.use("/api/health", healthRoutes);
+app.use("/api/threat", threatRoutes);
+
+app.use("/api/alerts", alertRoutes);
+
+app.use("/api/cameras", cameraRoutes);
+
+app.use("/api/health", healthRoutes);
 
 // =======================
 // Home Route
@@ -66,7 +72,7 @@ app.use("/api/detection", detectionRoutes);
 
 app.get("/", (req, res) => {
     res.json({
-        project: "ASTROX Guardian Backend",
+        project: "Madukkarai Animal Threat Watch - Backend",
         version: "1.0.0",
         status: "Running"
     });
@@ -105,7 +111,7 @@ const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
     console.log("--------------------------------");
-    console.log("🚀 ASTROX Guardian Backend");
+    console.log("🐘 Madukkarai Animal Threat Watch - Backend");
     console.log(`🌐 Server : http://localhost:${PORT}`);
     console.log("--------------------------------");
 });

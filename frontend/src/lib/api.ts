@@ -5,8 +5,11 @@ import { getAuthToken } from "./auth-token";
  * Centralized API service for the ASTROX AI backend (FastAPI + YOLO11).
  * Base URL is configurable through VITE_API_BASE_URL.
  */
-export const DEFAULT_API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://localhost:5000";
+// Paths below already start with /api, so strip it from VITE_API_BASE_URL
+// (cloud build sets "/api" -> same origin; nginx proxies /api to the backend).
+export const DEFAULT_API_BASE_URL = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://localhost:5000/api"
+).replace(/\/api\/?$/, "");
 
 /** Mutable at runtime — Settings can point the app at a different backend. */
 export const API_BASE_URL = DEFAULT_API_BASE_URL;
@@ -56,7 +59,7 @@ export interface HealthResponse {
 }
 
 export const api = {
-  health: () => apiClient.get<HealthResponse>("/health", { timeout: 5000 }),
+  health: () => apiClient.get<HealthResponse>("/api/health", { timeout: 5000 }),
   detectImage: (file: File) => {
     const form = new FormData();
     form.append("file", file);

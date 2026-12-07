@@ -1,0 +1,479 @@
+{
+ "giraffe": [],
+ "horses": [
+  {
+   "class": "horse",
+   "confidence": 0.7943,
+   "bbox": [
+    0,
+    193,
+    314,
+    408
+   ]
+  },
+  {
+   "class": "horse",
+   "confidence": 0.5587,
+   "bbox": [
+    437,
+    214,
+    593,
+    344
+   ]
+  },
+  {
+   "class": "horse",
+   "confidence": 0.4743,
+   "bbox": [
+    257,
+    197,
+    415,
+    359
+   ]
+  },
+  {
+   "class": "horse",
+   "confidence": 0.4222,
+   "bbox": [
+    0,
+    188,
+    153,
+    328
+   ]
+  },
+  {
+   "class": "horse",
+   "confidence": 0.3998,
+   "bbox": [
+    373,
+    214,
+    456,
+    320
+   ]
+  }
+ ],
+ "leopard": [
+  {
+   "class": "leopard",
+   "confidence": 0.1615,
+   "bbox": [
+    30,
+    0,
+    349,
+    325
+   ]
+  }
+ ],
+ "tiger": [
+  {
+   "class": "tiger",
+   "confidence": 0.4573,
+   "bbox": [
+    99,
+    48,
+    302,
+    177
+   ]
+  }
+ ],
+ "wild_boar": [
+  {
+   "class": "boar",
+   "confidence": 0.9038,
+   "bbox": [
+    80,
+    223,
+    251,
+    268
+   ]
+  },
+  {
+   "class": "gaur",
+   "confidence": 0.3891,
+   "bbox": [
+    250,
+    132,
+    359,
+    215
+   ]
+  }
+ ],
+ "water_buffalo": [
+  {
+   "class": "cow",
+   "confidence": 0.9425,
+   "bbox": [
+    13,
+    66,
+    360,
+    339
+   ]
+  }
+ ],
+ "bison": [
+  {
+   "class": "cow",
+   "confidence": 0.8505,
+   "bbox": [
+    226,
+    145,
+    317,
+    204
+   ]
+  },
+  {
+   "class": "bison",
+   "confidence": 0.5687,
+   "bbox": [
+    376,
+    136,
+    405,
+    175
+   ]
+  },
+  {
+   "class": "person",
+   "confidence": 0.4479,
+   "bbox": [
+    128,
+    214,
+    137,
+    233
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.3635,
+   "bbox": [
+    410,
+    133,
+    477,
+    165
+   ]
+  },
+  {
+   "class": "cow",
+   "confidence": 0.3558,
+   "bbox": [
+    437,
+    136,
+    477,
+    161
+   ]
+  },
+  {
+   "class": "person",
+   "confidence": 0.278,
+   "bbox": [
+    0,
+    150,
+    41,
+    349
+   ]
+  }
+ ],
+ "Indian_elephant": [
+  {
+   "class": "elephant",
+   "confidence": 0.7044,
+   "bbox": [
+    252,
+    0,
+    478,
+    240
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.6527,
+   "bbox": [
+    168,
+    96,
+    304,
+    264
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.5416,
+   "bbox": [
+    5,
+    0,
+    351,
+    257
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.4311,
+   "bbox": [
+    0,
+    0,
+    92,
+    259
+   ]
+  }
+ ],
+ "African_elephant": [
+  {
+   "class": "elephant",
+   "confidence": 0.8642,
+   "bbox": [
+    459,
+    179,
+    490,
+    228
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.8481,
+   "bbox": [
+    339,
+    160,
+    385,
+    193
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.7821,
+   "bbox": [
+    430,
+    191,
+    464,
+    229
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.7384,
+   "bbox": [
+    375,
+    201,
+    408,
+    229
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.7045,
+   "bbox": [
+    226,
+    191,
+    257,
+    231
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.6891,
+   "bbox": [
+    69,
+    194,
+    94,
+    230
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.6837,
+   "bbox": [
+    139,
+    189,
+    179,
+    232
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.6706,
+   "bbox": [
+    316,
+    169,
+    379,
+    218
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.6331,
+   "bbox": [
+    199,
+    187,
+    226,
+    229
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.6301,
+   "bbox": [
+    34,
+    191,
+    68,
+    231
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.5853,
+   "bbox": [
+    170,
+    194,
+    195,
+    231
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.5841,
+   "bbox": [
+    260,
+    192,
+    283,
+    229
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.5745,
+   "bbox": [
+    428,
+    167,
+    454,
+    192
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.5675,
+   "bbox": [
+    18,
+    207,
+    34,
+    233
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.5496,
+   "bbox": [
+    317,
+    197,
+    341,
+    230
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.5053,
+   "bbox": [
+    133,
+    179,
+    166,
+    195
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.4952,
+   "bbox": [
+    284,
+    186,
+    317,
+    230
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.4899,
+   "bbox": [
+    112,
+    203,
+    141,
+    231
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.406,
+   "bbox": [
+    92,
+    191,
+    131,
+    230
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.3307,
+   "bbox": [
+    26,
+    195,
+    43,
+    231
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.3206,
+   "bbox": [
+    125,
+    204,
+    142,
+    232
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.2493,
+   "bbox": [
+    210,
+    212,
+    227,
+    229
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.23,
+   "bbox": [
+    283,
+    187,
+    299,
+    229
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.2157,
+   "bbox": [
+    53,
+    212,
+    69,
+    231
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.2001,
+   "bbox": [
+    453,
+    201,
+    465,
+    229
+   ]
+  },
+  {
+   "class": "elephant",
+   "confidence": 0.1615,
+   "bbox": [
+    466,
+    201,
+    479,
+    228
+   ]
+  }
+ ]
+}
