@@ -42,6 +42,7 @@ export interface ThreatDetectResponse {
     counts: Record<string, number>;
   } | null;
   alertId: string | null;
+  missionId: string | null;
   /** Live mode: this frame was added to an existing alert as another sighting. */
   merged?: boolean;
   detections: ClassifiedDetection[];
@@ -83,6 +84,7 @@ export interface ThreatAlert {
   lastSeenAt: string;
   cameraId: string | null;
   cameraName: string;
+  missionId: string | null;
   location: LatLng | null;
   hasImage: boolean;
   imageWidth?: number;
@@ -124,10 +126,17 @@ export const threatApi = {
   /** `classes`: exactly what YOLOE should search ("elephant, tiger"). Empty = standard model. */
   detect: (
     file: File,
-    opts: { cameraId?: string; classes?: string; live?: boolean; signal?: AbortSignal } = {},
+    opts: {
+      cameraId?: string;
+      classes?: string;
+      live?: boolean;
+      missionId?: string;
+      signal?: AbortSignal;
+    } = {},
   ) => {
     const form = new FormData();
     form.append("file", file);
+    if (opts.missionId) form.append("missionId", opts.missionId);
     if (opts.cameraId) form.append("cameraId", opts.cameraId);
     if (opts.classes?.trim()) form.append("classes", opts.classes.trim());
     if (opts.live) form.append("mode", "live");
@@ -144,6 +153,8 @@ export const threatApi = {
       notifications: NotificationChannels;
       defaultSearch: string;
     }>("/threat/config", { headers: auth() }),
+  saveDefaultSearch: (search: string) =>
+    api.put<{ defaultSearch: string }>("/threat/default-search", { search }, { headers: auth() }),
   saveConfig: (config: ThreatConfig) =>
     api.put<{ config: ThreatConfig; warning?: string }>("/threat/config", config, {
       headers: auth(),
@@ -208,3 +219,107 @@ export const streamApi = {
   whepUrl: (feed: string) =>
     `${String(api.defaults.baseURL).replace(/\/+$/, "")}/stream/whep/${encodeURIComponent(feed)}`,
 };
+
+export type MissionSource = "drone" | "webcam" | "video" | "image";
+
+export interface Mission {
+  id: string;
+  name: string;
+  source: MissionSource;
+  status: "active" | "ended";
+  classes: string[];
+  cameraId: string | null;
+  cameraName: string;
+  mediaName: string;
+  startedAt: string;
+  endedAt: string | null;
+  lastFrameAt: string | null;
+  framesScanned: number;
+  threatFrames: number;
+  detections: number;
+  objects: Record<string, number>;
+  alertCount: number;
+  topLevel: ThreatLevel | null;
+  createdBy: string;
+}
+
+export type Range = "today" | "7d" | "30d" | "all";
+
+export const SOURCE_LABEL: Record<MissionSource, string> = {
+  drone: "Drone",
+  webcam: "Webcam",
+  video: "Video file",
+  image: "Image",
+};
+
+export const missionApi = {
+  list: (
+    params: {
+      source?: MissionSource | "";
+      status?: string;
+      range?: Range;
+      q?: string;
+      threats?: "1";
+      page?: number;
+      limit?: number;
+    } = {},
+  ) =>
+    api.get<{ missions: Mission[]; total: number; page: number; pages: number }>("/missions", {
+      params,
+      headers: auth(),
+    }),
+  get: (id: string) =>
+    api.get<{ mission: Mission; alerts: ThreatAlert[] }>(`/missions/${id}`, { headers: auth() }),
+  start: (body: {
+    source: MissionSource;
+    name?: string;
+    cameraId?: string;
+    classes?: string;
+    mediaName?: string;
+  }) => api.post<{ mission: Mission }>("/missions", body, { headers: auth() }),
+  end: (id: string) =>
+    api.post<{ mission: Mission }>(`/missions/${id}/end`, {}, { headers: auth() }),
+  remove: (id: string) => api.delete(`/missions/${id}`, { headers: auth() }),
+};
+
+export interface AnalyticsDay {
+  date: string;
+  missions: number;
+  frames: number;
+  detections: number;
+  alerts: number;
+  low: number;
+  medium: number;
+  high: number;
+  critical: number;
+}
+
+export interface Analytics {
+  range: Range;
+  source: MissionSource | "all";
+  totals: {
+    missions: number;
+    frames: number;
+    detections: number;
+    threatFrames: number;
+    alerts: number;
+    sightings: number;
+    activeAlerts: number;
+  };
+  perDay: AnalyticsDay[];
+  bySource: Partial<Record<MissionSource, number>>;
+  objects: { name: string; count: number }[];
+  byAnimal: { key: string; label: string; alerts: number; sightings: number }[];
+  byLevel: Record<ThreatLevel, number>;
+  byCamera: { name: string; count: number }[];
+  byHour: { hour: number; count: number }[];
+}
+
+export const analyticsApi = {
+  get: (params: { range?: Range; source?: MissionSource | "all" } = {}) =>
+    api.get<Analytics>("/analytics", { params, headers: auth() }),
+};
+
+/** Tell open pages (search, dashboard, report) that missions changed. */
+export const MISSIONS_CHANGED = "threat-missions-changed";
+export const notifyMissionsChanged = () => window.dispatchEvent(new Event(MISSIONS_CHANGED));

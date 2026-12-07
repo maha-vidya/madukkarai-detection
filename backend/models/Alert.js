@@ -38,6 +38,8 @@ const alertSchema = new mongoose.Schema(
         sightings: { type: Number, default: 1 },
         lastSeenAt: { type: Date, default: Date.now },
         camera: { type: mongoose.Schema.Types.ObjectId, ref: "Camera", default: null, index: true },
+        mission: { type: mongoose.Schema.Types.ObjectId, ref: "Mission", default: null, index: true },
+        missionSource: { type: String, default: "" },   // drone / webcam / video / image (for analytics filters)
         cameraName: { type: String, default: "" },
         location: { lat: Number, lng: Number },
 

@@ -1,7 +1,7 @@
 # MediaMTX: brings the drone video to the browser (WebRTC / WHEP).
 #
 #   drone  <- pulled from the drone / gimbal camera's RTSP address. The address is
-#             set in the app (Live & Video -> Drone -> Drone camera address); the
+#             set in the app (Settings -> Connected drone); the
 #             backend applies it here through the API below.
 #   push   <- for controllers that can only PUSH video (e.g. RTMP live streaming
 #             in a DJI app): rtmp://<this-computer-ip>:1935/push

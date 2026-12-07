@@ -8,6 +8,7 @@ import {
     detectThreat,
     getThreatConfig,
     ingestDetections,
+    updateDefaultSearch,
     updateThreatConfig
 } from "../controllers/threat.controller.js";
 
@@ -36,5 +37,6 @@ router.post("/detect", authMiddleware, upload.single("file"), detectThreat);
 router.post("/ingest", ingestAuth, express.json({ limit: "10mb" }), ingestDetections);
 router.get("/config", authMiddleware, getThreatConfig);
 router.put("/config", authMiddleware, requireRole("admin"), updateThreatConfig);
+router.put("/default-search", authMiddleware, requireRole("admin"), updateDefaultSearch);
 
 export default router;

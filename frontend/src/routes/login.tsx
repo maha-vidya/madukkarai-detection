@@ -3,7 +3,7 @@ import { apiError } from "@/api/threat";
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Radar, ShieldCheck, Loader2 } from "lucide-react";
+import { ShieldCheck, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -35,6 +35,7 @@ function LoginPage() {
   const signIn = useAppStore((s) => s.signIn);
 
   const [email, setEmail] = useState("");
+  const [capsOn, setCapsOn] = useState(false);
   const [password, setPassword] = useState("");
 
   const [error, setError] = useState<string | null>(null);
@@ -85,12 +86,7 @@ function LoginPage() {
         className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
       >
         <div className="flex items-center gap-3">
-          <span
-            className="grid h-11 w-11 place-items-center rounded-xl text-primary-foreground"
-            style={{ background: "var(--gradient-primary)" }}
-          >
-            <Radar className="h-5 w-5" />
-          </span>
+          <img src="/favicon.ico" alt="ASTROX logo" className="h-11 w-11 object-contain" />
 
           <div className="min-w-0">
             <h1 className="truncate font-display text-lg font-semibold">MADUKKARAI</h1>
@@ -125,7 +121,10 @@ function LoginPage() {
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onKeyUp={(e) => setCapsOn(e.getModifierState?.("CapsLock") ?? false)}
+              onKeyDown={(e) => setCapsOn(e.getModifierState?.("CapsLock") ?? false)}
             />
+            {capsOn && <p className="text-[11px] font-medium text-amber-500">Caps Lock is on.</p>}
           </div>
 
           {error && (
@@ -144,8 +143,8 @@ function LoginPage() {
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
 
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Demo access only — credentials are validated in the browser and no account is created.
-            Connect a backend to enable real authentication.
+            Access is restricted to authorised operators. Accounts are created by the administrator
+            (npm run create-admin in backend/).
           </p>
         </div>
       </motion.div>

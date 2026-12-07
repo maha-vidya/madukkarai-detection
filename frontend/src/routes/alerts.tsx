@@ -28,10 +28,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/alerts")({
   head: () => ({
     meta: [
-      { title: "Alerts & Cameras | Madukkarai Animal Threat Watch" },
+      { title: "Alert Rules | Madukkarai Animal Threat Watch" },
       {
         name: "description",
-        content: "Alert log, camera locations, threat levels and notification channels.",
+        content: "Which animals raise an alarm, the alert log, and camera locations.",
       },
     ],
   }),
@@ -40,39 +40,39 @@ export const Route = createFileRoute("/alerts")({
   component: AlertsPage,
 });
 
-const TABS = ["alerts", "cameras", "threats"] as const;
+const TABS = ["rules", "log", "cameras"] as const;
 type Tab = (typeof TABS)[number];
 
 function AlertsPage() {
-  const { tab = "alerts" } = Route.useSearch();
+  const { tab = "rules" } = Route.useSearch();
   const navigate = useNavigate({ from: "/alerts" });
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Alerts & Cameras"
-        description="The alert log, where each camera is, and which animals raise an alarm."
+        title="Alert Rules"
+        description="Which animals raise an alarm and how loud, the alert log, and where each camera is."
       />
       <Tabs
         value={tab}
         onValueChange={(v) =>
-          void navigate({ search: v === "alerts" ? {} : { tab: v as Tab }, replace: true })
+          void navigate({ search: v === "rules" ? {} : { tab: v as Tab }, replace: true })
         }
       >
         <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-xl">
-          <TabsTrigger value="alerts">Alerts</TabsTrigger>
-          <TabsTrigger value="cameras">Cameras</TabsTrigger>
-          <TabsTrigger value="threats">
-            Threat levels<span className="hidden sm:inline">&nbsp;&amp; notifications</span>
+          <TabsTrigger value="rules">
+            Rules<span className="hidden sm:inline">&nbsp;&amp; notifications</span>
           </TabsTrigger>
+          <TabsTrigger value="log">Alert log</TabsTrigger>
+          <TabsTrigger value="cameras">Cameras</TabsTrigger>
         </TabsList>
-        <TabsContent value="alerts" className="mt-4">
+        <TabsContent value="rules" className="mt-4">
+          <ThreatSettingsPanel />
+        </TabsContent>
+        <TabsContent value="log" className="mt-4">
           <AlertsTab />
         </TabsContent>
         <TabsContent value="cameras" className="mt-4">
           <CamerasPanel />
-        </TabsContent>
-        <TabsContent value="threats" className="mt-4">
-          <ThreatSettingsPanel />
         </TabsContent>
       </Tabs>
     </div>

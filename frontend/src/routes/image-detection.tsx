@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { BellRing, Download, Play, RotateCcw, ShieldCheck, Siren } from "lucide-react";
+import { Download, FileText, Play, RotateCcw, ShieldCheck, Siren } from "lucide-react";
 import { toast } from "sonner";
 import { Panel, PageHeader } from "@/components/ui-kit/Panel";
 import { UploadZone } from "@/components/ui-kit/UploadZone";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import {
   apiError,
   cameraApi,
+  notifyMissionsChanged,
   threatApi,
   type Camera,
   type ThreatConfig,
@@ -22,10 +23,10 @@ import { LevelBadge } from "@/components/threat/LevelBadge";
 import { notifyAlertsChanged } from "@/components/threat/AlertWatcher";
 import { LEVEL_COLOR, countsText } from "@/lib/threat-ui";
 
-export const Route = createFileRoute("/detect")({
+export const Route = createFileRoute("/image-detection")({
   head: () => ({
     meta: [
-      { title: "Detect | Madukkarai Animal Threat Watch" },
+      { title: "Image Detection | Madukkarai Animal Threat Watch" },
       {
         name: "description",
         content:
@@ -33,12 +34,12 @@ export const Route = createFileRoute("/detect")({
       },
     ],
   }),
-  component: DetectPage,
+  component: ImageDetectionPage,
 });
 
 const NO_CAMERA = "";
 
-function DetectPage() {
+function ImageDetectionPage() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -78,6 +79,7 @@ function DetectPage() {
     try {
       const { data } = await threatApi.detect(file, { cameraId: cameraId || undefined, classes });
       setResult(data);
+      notifyMissionsChanged();
       if (data.threat) {
         toast.error(`${data.threat.level.toUpperCase()}: ${countsText(data.threat.counts)}`, {
           description: "Alert logged and notifications sent (if configured).",
@@ -95,6 +97,15 @@ function DetectPage() {
     }
   };
 
+  const reportLink = result?.missionId && (
+    <Button asChild variant="outline" className="w-full rounded-xl">
+      <Link to="/history/$missionId" params={{ missionId: result.missionId }}>
+        <FileText className="h-4 w-4" />
+        {result.alertId ? "Alert logged — open mission report" : "Saved — open mission report"}
+      </Link>
+    </Button>
+  );
+
   const reset = () => {
     setFile(null);
     setPreview(null);
@@ -107,12 +118,12 @@ function DetectPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Detect"
-        description="Type what to look for. YOLOE searches only those classes; an alarm sounds only for threat animals."
+        title="Image Detection"
+        description="Still-image check: type what to look for. YOLOE searches only those classes; an alarm sounds only for threat animals. Each check is saved in the Mission Report."
         actions={
           <>
             <Button className="rounded-xl" onClick={run} disabled={!file || running}>
-              <Play className="h-4 w-4" /> Detect
+              <Play className="h-4 w-4" /> Run Detection
             </Button>
             <Button variant="outline" className="rounded-xl" onClick={reset} disabled={running}>
               <RotateCcw className="h-4 w-4" /> Reset
@@ -130,7 +141,7 @@ function DetectPage() {
                 a.click();
               }}
             >
-              <Download className="h-4 w-4" /> Download
+              <Download className="h-4 w-4" /> Download annotated
             </Button>
           </>
         }
@@ -241,13 +252,7 @@ function DetectPage() {
                         <p className="text-lg font-semibold">{countsText(result.threat.counts)}</p>
                       </div>
                     </div>
-                    {result.alertId && (
-                      <Button asChild variant="outline" className="w-full rounded-xl">
-                        <Link to="/alerts">
-                          <BellRing className="h-4 w-4" /> Alert logged — open alerts
-                        </Link>
-                      </Button>
-                    )}
+                    {reportLink}
                   </div>
                 ) : (
                   <div className="flex items-center gap-3 rounded-xl border border-success/30 bg-success/10 p-3 text-success">
@@ -260,6 +265,7 @@ function DetectPage() {
                     </div>
                   </div>
                 )}
+                {!result.threat && <div className="mt-3">{reportLink}</div>}
               </Panel>
             )}
 

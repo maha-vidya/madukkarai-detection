@@ -5,17 +5,21 @@ import mongoose from "mongoose";
 
 import Alert from "../models/Alert.js";
 import Camera from "../models/Camera.js";
-import { DEFAULT_SEARCH, THREAT_LEVELS, levelRank } from "../config/threats.js";
+import Mission from "../models/Mission.js";
+import { THREAT_LEVELS, levelRank } from "../config/threats.js";
 import {
     parseClasses,
     classifyDetections,
     getConfig,
+    getDefaultSearch,
     saveConfig,
+    saveDefaultSearch,
     summarizeThreats,
     validateConfig
 } from "../services/threat.service.js";
 import { notifyAlert, channelStatus } from "../services/notify.service.js";
 import { detectFile, aiErrorResponse } from "../services/yolo.service.js";
+import { startMission, recordFrame } from "./mission.controller.js";
 
 export const ALERT_IMAGE_DIR = path.resolve("uploads", "alerts");
 
@@ -29,7 +33,7 @@ const findCamera = async (cameraId) => {
  * Create the alert (and keep the evidence image) when there is a threat.
  * imageFrom: path of a temp file to move into uploads/alerts, or a Buffer.
  */
-const createAlert = async ({ summary, camera, imageFrom, ext, frame, source, user }) => {
+const createAlert = async ({ summary, camera, mission, imageFrom, ext, frame, source, user }) => {
     let imageFile = "";
     if (imageFrom) {
         await fs.promises.mkdir(ALERT_IMAGE_DIR, { recursive: true });
@@ -44,6 +48,8 @@ const createAlert = async ({ summary, camera, imageFrom, ext, frame, source, use
         source,
         camera: camera?._id ?? null,
         cameraName: camera?.name ?? "",
+        mission: mission?._id ?? null,
+        missionSource: mission?.source ?? "",
         location: camera?.location,
         imageFile,
         imageWidth: frame?.w,
@@ -65,12 +71,13 @@ const LIVE_MERGE_MINUTES = () => Number(process.env.LIVE_MERGE_MINUTES ?? 5);
  * instead of logging a new one every few seconds. Re-notifies only if the
  * level went up.
  */
-const mergeLiveSighting = async ({ summary, camera }) => {
+const mergeLiveSighting = async ({ summary, camera, mission }) => {
     const minutes = LIVE_MERGE_MINUTES();
     if (!(minutes > 0)) return null;
     const alert = await Alert.findOne({
         status: "active",
         camera: camera?._id ?? null,
+        mission: mission?._id ?? null,
         primaryThreat: summary.primaryThreat,
         lastSeenAt: { $gte: new Date(Date.now() - minutes * 60000) }
     }).sort({ lastSeenAt: -1 });
@@ -91,8 +98,10 @@ const mergeLiveSighting = async ({ summary, camera }) => {
     return alert;
 };
 
-// POST /api/threat/detect   (multipart: file, classes?, cameraId?, mode?)
-// mode=live: frames from the Live & Video page (repeat sightings are merged).
+// POST /api/threat/detect   (multipart: file, classes?, cameraId?, mode?, missionId?)
+// mode=live: frames from a drone / webcam / video mission (repeat sightings are merged).
+// missionId: the running mission the frame belongs to. Without one, a single
+// image check becomes its own (already ended) mission in the Mission Report.
 // YOLOE searches ONLY `classes` ("elephant, tiger"). Empty -> standard model.
 // An alarm is raised only for found classes that are configured threat animals.
 export const detectThreat = async (req, res) => {
@@ -105,6 +114,14 @@ export const detectThreat = async (req, res) => {
         const camera = await findCamera(req.body?.cameraId);
         if (camera === undefined) {
             return res.status(400).json({ success: false, message: "Unknown camera." });
+        }
+
+        let mission = null;
+        const missionId = req.body?.missionId;
+        if (missionId) {
+            mission = mongoose.isValidObjectId(missionId) ? await Mission.findById(missionId).lean() : null;
+            if (!mission) return res.status(400).json({ success: false, message: "Unknown mission." });
+            if (mission.status !== "active") return res.status(409).json({ success: false, message: "This mission has ended. Start a new one." });
         }
 
         const config = await getConfig();
@@ -122,11 +139,22 @@ export const detectThreat = async (req, res) => {
         const classified = classifyDetections(ai.detections, config);
         const summary = summarizeThreats(classified);
 
-        const live = req.body?.mode === "live";
+        const isLive = req.body?.mode === "live";
+        if (!mission && !isLive) {
+            mission = await startMission({
+                source: "image",
+                cameraId: camera?._id,
+                classes,
+                mediaName: req.file.originalname,
+                user: req.user,
+                ended: true
+            });
+        }
+
         let alert = null;
         let merged = false;
-        if (summary && live) {
-            alert = await mergeLiveSighting({ summary, camera });
+        if (summary && isLive) {
+            alert = await mergeLiveSighting({ summary, camera, mission });
             merged = Boolean(alert);
         }
         if (summary && !alert) {
@@ -136,17 +164,23 @@ export const detectThreat = async (req, res) => {
             alert = await createAlert({
                 summary,
                 camera,
+                mission,
                 imageFrom: req.file.path,
                 ext,
                 frame: { w: ai.frame_w, h: ai.frame_h },
-                source: live ? "live" : "upload",
+                source: isLive ? "live" : "upload",
                 user: req.user
             });
             moved = true;
         }
 
+        if (mission) {
+            await recordFrame(mission, { detections: classified, summary, newAlert: Boolean(alert) && !merged });
+        }
+
         return res.status(200).json({
             success: true,
+            missionId: mission?._id ?? null,
             threat: summary
                 ? { level: summary.level, primaryThreat: summary.primaryThreat, primaryLabel: summary.primaryLabel, counts: summary.counts }
                 : null,
@@ -206,7 +240,7 @@ export const getThreatConfig = async (req, res) => {
         success: true,
         config,
         levels: THREAT_LEVELS,
-        defaultSearch: DEFAULT_SEARCH,
+        defaultSearch: await getDefaultSearch(),
         notifications: { email: ch.email, sms: ch.sms, whatsapp: ch.whatsapp, minLevel: ch.minLevel, cooldownMinutes: ch.cooldownMinutes }
     });
 };
@@ -217,4 +251,11 @@ export const updateThreatConfig = async (req, res) => {
     if (error) return res.status(400).json({ success: false, message: error });
     await saveConfig(config);
     res.json({ success: true, config, warning });
+};
+
+// PUT /api/threat/default-search   (admin)  { search: "elephant, tiger" }
+export const updateDefaultSearch = async (req, res) => {
+    const { value, error } = await saveDefaultSearch(req.body?.search);
+    if (error) return res.status(400).json({ success: false, message: error });
+    res.json({ success: true, defaultSearch: value });
 };

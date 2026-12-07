@@ -3,10 +3,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
-import { Footer } from "./Footer";
-import { AlertWatcher } from "@/components/threat/AlertWatcher";
 import { useBackendHealth } from "@/hooks/useBackendHealth";
 import { useAppStore } from "@/store/useAppStore";
+import { AlertWatcher } from "@/components/threat/AlertWatcher";
+import { applyTheme, readPrefs } from "@/lib/prefs";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [mobileNav, setMobileNav] = useState(false);
@@ -15,21 +15,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const authenticated = useAppStore((s) => s.authenticated);
   const authReady = useAppStore((s) => s.authReady);
   const hydrateAuth = useAppStore((s) => s.hydrateAuth);
-  const isLoginRoute = pathname === "/login";
+  // Routes that render without a session.
+  const PUBLIC_ROUTES = ["/login"];
+  const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
   useBackendHealth();
 
   useEffect(() => {
     hydrateAuth();
+    applyTheme(readPrefs().theme);
   }, [hydrateAuth]);
 
   useEffect(() => {
     if (!authReady) return;
-    if (!authenticated && !isLoginRoute) navigate({ to: "/login", replace: true });
-    if (authenticated && isLoginRoute) navigate({ to: "/", replace: true });
-  }, [authReady, authenticated, isLoginRoute, navigate]);
+    if (!authenticated && !isPublicRoute) navigate({ to: "/login", replace: true });
+    if (authenticated && pathname === "/login") navigate({ to: "/", replace: true });
+  }, [authReady, authenticated, isPublicRoute, pathname, navigate]);
 
-  if (isLoginRoute) return <>{children}</>;
+  if (isPublicRoute) return <>{children}</>;
 
   if (!authReady || !authenticated) {
     return <div className="min-h-screen bg-background" />;
@@ -37,6 +40,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background">
+      <a
+        href="#main-content"
+        className="sr-only rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100]"
+      >
+        Skip to content
+      </a>
       <div className="flex w-full">
         <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
           <Sidebar />
@@ -68,7 +77,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="grid-backdrop flex min-h-screen min-w-0 flex-1 flex-col">
           <Navbar onOpenMobileNav={() => setMobileNav(true)} />
           <AlertWatcher />
-          <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+          <main
+            id="main-content"
+            className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8"
+          >
             <AnimatePresence mode="wait">
               <motion.div
                 key={pathname}
@@ -82,7 +94,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               </motion.div>
             </AnimatePresence>
           </main>
-          <Footer />
         </div>
       </div>
     </div>

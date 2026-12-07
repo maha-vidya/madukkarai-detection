@@ -1,16 +1,36 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
-import { BellRing, ScanSearch, Gauge, Radar, Settings, Video, ChevronLeft } from "lucide-react";
+import {
+  BarChart3,
+  BellRing,
+  ChevronLeft,
+  Gauge,
+  History,
+  Image as ImageIcon,
+  Settings,
+  UserRound,
+  Video,
+  Webcam,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
 
 export const navItems = [
   { to: "/", label: "Dashboard", icon: Gauge },
-  { to: "/detect", label: "Detect (image)", icon: ScanSearch },
-  { to: "/monitor", label: "Live & Video", icon: Video },
-  { to: "/alerts", label: "Alerts & Cameras", icon: BellRing },
+  { to: "/webcam", label: "Live Drone / Webcam", icon: Webcam },
+  { to: "/image-detection", label: "Image Detection", icon: ImageIcon },
+  { to: "/video-detection", label: "Video Detection", icon: Video },
+  { to: "/history", label: "Mission Report", icon: History },
+  { to: "/alerts", label: "Alert Rules", icon: BellRing },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/profile", label: "Profile", icon: UserRound },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
+
+function isActive(pathname: string, to: string): boolean {
+  if (to === "/") return pathname === "/";
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const collapsed = useAppStore((s) => s.sidebarCollapsed);
@@ -23,12 +43,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
       className="flex h-full w-full flex-col overflow-hidden border-r border-border/60 bg-sidebar"
     >
-      <div className="flex h-[73px] items-center gap-3 border-b border-border/60 px-4">
-        <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-primary-foreground"
-          style={{ background: "var(--gradient-primary)" }}
-        >
-          <Radar className="h-5 w-5" />
+      <div className="flex h-16 items-center gap-3 border-b border-border/60 px-4">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg p-1 text-primary-foreground overflow-hidden">
+          <img src="/favicon.ico" alt="ASTROX Logo" className="h-full w-full object-contain" />
         </span>
         <AnimatePresence initial={false}>
           {!collapsed && (
@@ -49,13 +66,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {navItems.map((item) => {
-          const active = pathname === item.to;
+          const active = isActive(pathname, item.to);
           return (
             <Link
               key={item.to}
               to={item.to}
               onClick={onNavigate}
               title={item.label}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
                 active
@@ -78,6 +96,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="border-t border-border/60 p-3">
+        {!collapsed && (
+          <p className="mb-2 px-1 text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
+            ASTROX · AI Detection
+          </p>
+        )}
         <button
           onClick={toggle}
           className="hidden w-full items-center justify-center gap-2 rounded-lg border border-border/70 px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground lg:flex"

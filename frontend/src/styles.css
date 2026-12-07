@@ -108,6 +108,61 @@
   --shadow-soft: 0 1px 2px 0 oklch(0.22 0.04 25 / 7%), 0 10px 24px -20px oklch(0.22 0.04 25 / 28%);
 }
 
+/*
+ * Dark theme. The app themes through the raw --<name> custom properties
+ * (mapped to --color-<name> in @theme inline), so dark mode is just an
+ * override of those same properties. Applied by adding `.dark` to <html>
+ * (Settings → Display, and the startup code in routes/__root.tsx). The
+ * [data-theme="dark"] selector is a belt-and-suspenders duplicate since
+ * that attribute is set on the same element.
+ */
+.dark,
+:root[data-theme="dark"] {
+  --background: oklch(0.16 0.012 264);
+  --foreground: oklch(0.93 0.006 250);
+  --card: oklch(0.196 0.014 264);
+  --card-foreground: oklch(0.93 0.006 250);
+  --popover: oklch(0.205 0.015 264);
+  --popover-foreground: oklch(0.93 0.006 250);
+  --primary: oklch(0.62 0.22 27);
+  --primary-foreground: oklch(0.99 0.004 25);
+  --secondary: oklch(0.26 0.02 264);
+  --secondary-foreground: oklch(0.92 0.01 250);
+  --muted: oklch(0.24 0.016 264);
+  --muted-foreground: oklch(0.68 0.028 258);
+  --accent: oklch(0.7 0.19 40);
+  --accent-foreground: oklch(0.16 0.02 40);
+  --destructive: oklch(0.58 0.21 25);
+  --destructive-foreground: oklch(0.99 0.004 25);
+  --success: oklch(0.68 0.14 160);
+  --warning: oklch(0.78 0.15 70);
+  --border: oklch(0.9 0.02 258 / 14%);
+  --input: oklch(0.9 0.02 258 / 20%);
+  --ring: oklch(0.62 0.22 27);
+  --chart-1: oklch(0.62 0.22 27);
+  --chart-2: oklch(0.7 0.19 40);
+  --chart-3: oklch(0.78 0.15 55);
+  --chart-4: oklch(0.5 0.17 22);
+  --chart-5: oklch(0.82 0.09 32);
+  --sidebar: oklch(0.18 0.014 264);
+  --sidebar-foreground: oklch(0.86 0.014 254);
+  --sidebar-primary: oklch(0.62 0.22 27);
+  --sidebar-primary-foreground: oklch(0.99 0.004 25);
+  --sidebar-accent: oklch(0.26 0.02 264);
+  --sidebar-accent-foreground: oklch(0.93 0.006 250);
+  --sidebar-border: oklch(0.9 0.02 258 / 12%);
+  --sidebar-ring: oklch(0.62 0.22 27);
+
+  --glass-bg: oklch(0.205 0.015 264 / 82%);
+  --glass-border: oklch(0.9 0.02 258 / 12%);
+  --gradient-primary: linear-gradient(135deg, oklch(0.5 0.2 25), oklch(0.66 0.21 35));
+  --gradient-surface: linear-gradient(160deg, oklch(0.205 0.015 264), oklch(0.17 0.013 264));
+  --gradient-grid: radial-gradient(circle at 15% -8%, oklch(0.62 0.22 27 / 16%), transparent 58%),
+    radial-gradient(circle at 90% 0%, oklch(0.7 0.19 40 / 14%), transparent 55%);
+  --shadow-glow: 0 0 0 1px oklch(0.62 0.22 27 / 26%), 0 10px 26px -20px oklch(0 0 0 / 70%);
+  --shadow-soft: 0 1px 2px 0 oklch(0 0 0 / 40%), 0 10px 24px -20px oklch(0 0 0 / 60%);
+}
+
 @theme inline {
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -144,14 +199,22 @@
   }
 
   html {
-    font-size: 18px;
+    font-size: 15px;
+    scroll-behavior: smooth;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 15.5px;
+    }
   }
 
   @media (min-width: 1024px) {
     html {
-      font-size: 19px;
+      font-size: 16px;
     }
   }
+
 
   body {
     background-color: var(--color-background);

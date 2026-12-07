@@ -1,5 +1,6 @@
 import Setting from "../models/Setting.js";
 import {
+    DEFAULT_SEARCH,
     DEFAULT_THREATS,
     MAX_PROMPT_CLASSES,
     THREAT_LEVELS,
@@ -140,4 +141,20 @@ export const summarizeThreats = (classified) => {
         counts,
         detections: threats
     };
+};
+
+// Default text of the "what to search" box (Settings -> Mission defaults).
+const SEARCH_KEY = "defaultSearch";
+
+export const getDefaultSearch = async () => {
+    const doc = await Setting.findOne({ key: SEARCH_KEY }).lean();
+    return typeof doc?.value === "string" ? doc.value : DEFAULT_SEARCH;
+};
+
+export const saveDefaultSearch = async (raw) => {
+    const classes = parseClasses(raw);
+    if (!classes.length) return { error: "Type at least one animal to search for." };
+    const value = classes.join(", ");
+    await Setting.findOneAndUpdate({ key: SEARCH_KEY }, { value }, { upsert: true, new: true });
+    return { value };
 };

@@ -11,10 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AlertsRouteImport } from './routes/alerts'
-import { Route as DetectRouteImport } from './routes/detect'
+import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as ImageDetectionRouteImport } from './routes/image-detection'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as MonitorRouteImport } from './routes/monitor'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as VideoDetectionRouteImport } from './routes/video-detection'
+import { Route as WebcamRouteImport } from './routes/webcam'
+import { Route as HistoryIndexRouteImport } from './routes/history/index'
+import { Route as HistoryMissionIdRouteImport } from './routes/history/$missionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -26,9 +31,14 @@ const AlertsRoute = AlertsRouteImport.update({
   path: '/alerts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DetectRoute = DetectRouteImport.update({
-  id: '/detect',
-  path: '/detect',
+const AnalyticsRoute = AnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageDetectionRoute = ImageDetectionRouteImport.update({
+  id: '/image-detection',
+  path: '/image-detection',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -36,9 +46,9 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MonitorRoute = MonitorRouteImport.update({
-  id: '/monitor',
-  path: '/monitor',
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -46,54 +56,121 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VideoDetectionRoute = VideoDetectionRouteImport.update({
+  id: '/video-detection',
+  path: '/video-detection',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WebcamRoute = WebcamRouteImport.update({
+  id: '/webcam',
+  path: '/webcam',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryIndexRoute = HistoryIndexRouteImport.update({
+  id: '/history/',
+  path: '/history/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryMissionIdRoute = HistoryMissionIdRouteImport.update({
+  id: '/history/$missionId',
+  path: '/history/$missionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
-  '/detect': typeof DetectRoute
+  '/analytics': typeof AnalyticsRoute
+  '/image-detection': typeof ImageDetectionRoute
   '/login': typeof LoginRoute
-  '/monitor': typeof MonitorRoute
+  '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
+  '/video-detection': typeof VideoDetectionRoute
+  '/webcam': typeof WebcamRoute
+  '/history/$missionId': typeof HistoryMissionIdRoute
+  '/history/': typeof HistoryIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
-  '/detect': typeof DetectRoute
+  '/analytics': typeof AnalyticsRoute
+  '/image-detection': typeof ImageDetectionRoute
   '/login': typeof LoginRoute
-  '/monitor': typeof MonitorRoute
+  '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
+  '/video-detection': typeof VideoDetectionRoute
+  '/webcam': typeof WebcamRoute
+  '/history/$missionId': typeof HistoryMissionIdRoute
+  '/history': typeof HistoryIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/alerts': typeof AlertsRoute
-  '/detect': typeof DetectRoute
+  '/analytics': typeof AnalyticsRoute
+  '/image-detection': typeof ImageDetectionRoute
   '/login': typeof LoginRoute
-  '/monitor': typeof MonitorRoute
+  '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
+  '/video-detection': typeof VideoDetectionRoute
+  '/webcam': typeof WebcamRoute
+  '/history/$missionId': typeof HistoryMissionIdRoute
+  '/history/': typeof HistoryIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/alerts' | '/detect' | '/login' | '/monitor' | '/settings'
+  fullPaths:
+    | '/'
+    | '/alerts'
+    | '/analytics'
+    | '/image-detection'
+    | '/login'
+    | '/profile'
+    | '/settings'
+    | '/video-detection'
+    | '/webcam'
+    | '/history/$missionId'
+    | '/history/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/alerts' | '/detect' | '/login' | '/monitor' | '/settings'
+  to:
+    | '/'
+    | '/alerts'
+    | '/analytics'
+    | '/image-detection'
+    | '/login'
+    | '/profile'
+    | '/settings'
+    | '/video-detection'
+    | '/webcam'
+    | '/history/$missionId'
+    | '/history'
   id:
     | '__root__'
     | '/'
     | '/alerts'
-    | '/detect'
+    | '/analytics'
+    | '/image-detection'
     | '/login'
-    | '/monitor'
+    | '/profile'
     | '/settings'
+    | '/video-detection'
+    | '/webcam'
+    | '/history/$missionId'
+    | '/history/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlertsRoute: typeof AlertsRoute
-  DetectRoute: typeof DetectRoute
+  AnalyticsRoute: typeof AnalyticsRoute
+  ImageDetectionRoute: typeof ImageDetectionRoute
   LoginRoute: typeof LoginRoute
-  MonitorRoute: typeof MonitorRoute
+  ProfileRoute: typeof ProfileRoute
   SettingsRoute: typeof SettingsRoute
+  VideoDetectionRoute: typeof VideoDetectionRoute
+  WebcamRoute: typeof WebcamRoute
+  HistoryMissionIdRoute: typeof HistoryMissionIdRoute
+  HistoryIndexRoute: typeof HistoryIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -112,11 +189,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/detect': {
-      id: '/detect'
-      path: '/detect'
-      fullPath: '/detect'
-      preLoaderRoute: typeof DetectRouteImport
+    '/analytics': {
+      id: '/analytics'
+      path: '/analytics'
+      fullPath: '/analytics'
+      preLoaderRoute: typeof AnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image-detection': {
+      id: '/image-detection'
+      path: '/image-detection'
+      fullPath: '/image-detection'
+      preLoaderRoute: typeof ImageDetectionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -126,11 +210,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/monitor': {
-      id: '/monitor'
-      path: '/monitor'
-      fullPath: '/monitor'
-      preLoaderRoute: typeof MonitorRouteImport
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -140,16 +224,49 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/video-detection': {
+      id: '/video-detection'
+      path: '/video-detection'
+      fullPath: '/video-detection'
+      preLoaderRoute: typeof VideoDetectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/webcam': {
+      id: '/webcam'
+      path: '/webcam'
+      fullPath: '/webcam'
+      preLoaderRoute: typeof WebcamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history/': {
+      id: '/history/'
+      path: '/history'
+      fullPath: '/history/'
+      preLoaderRoute: typeof HistoryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history/$missionId': {
+      id: '/history/$missionId'
+      path: '/history/$missionId'
+      fullPath: '/history/$missionId'
+      preLoaderRoute: typeof HistoryMissionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlertsRoute: AlertsRoute,
-  DetectRoute: DetectRoute,
+  AnalyticsRoute: AnalyticsRoute,
+  ImageDetectionRoute: ImageDetectionRoute,
   LoginRoute: LoginRoute,
-  MonitorRoute: MonitorRoute,
+  ProfileRoute: ProfileRoute,
   SettingsRoute: SettingsRoute,
+  VideoDetectionRoute: VideoDetectionRoute,
+  WebcamRoute: WebcamRoute,
+  HistoryMissionIdRoute: HistoryMissionIdRoute,
+  HistoryIndexRoute: HistoryIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

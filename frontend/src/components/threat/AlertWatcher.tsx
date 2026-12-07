@@ -10,7 +10,8 @@ import { playSiren, unlockAudio } from "./siren";
 import { Button } from "@/components/ui/button";
 
 const POLL_MS = 10000;
-const SOUND_KEY = "threat.sound";
+export const SOUND_KEY = "threat.sound";
+export const SOUND_CHANGED = "threat-sound-changed";
 
 /** Let pages refresh immediately after they change alerts. */
 export const ALERTS_CHANGED = "threat-alerts-changed";
@@ -26,11 +27,14 @@ export function AlertWatcher() {
   const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
-    setSound(localStorage.getItem(SOUND_KEY) !== "off");
+    const readSound = () => setSound(localStorage.getItem(SOUND_KEY) !== "off");
+    readSound();
+    window.addEventListener(SOUND_CHANGED, readSound);
     const unlock = () => unlockAudio();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
     return () => {
+      window.removeEventListener(SOUND_CHANGED, readSound);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
@@ -125,7 +129,7 @@ export function AlertWatcher() {
                 {sound ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </Button>
               <Button size="sm" variant="secondary" className="h-8 rounded-lg" asChild>
-                <Link to="/alerts">
+                <Link to="/alerts" search={{ tab: "log" }}>
                   <BellRing className="h-4 w-4" /> View
                 </Link>
               </Button>

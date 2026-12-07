@@ -15,6 +15,7 @@ import alertRoutes from "./routes/alert.routes.js";
 import cameraRoutes from "./routes/camera.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import streamRoutes from "./routes/stream.routes.js";
+import { missionRouter, analyticsRouter } from "./routes/mission.routes.js";
 import { ensureDronePath } from "./services/stream.service.js";
 
 // =======================
@@ -78,6 +79,10 @@ app.use("/api/cameras", cameraRoutes);
 app.use("/api/health", healthRoutes);
 
 app.use("/api/stream", streamRoutes);
+
+app.use("/api/missions", missionRouter);
+
+app.use("/api/analytics", analyticsRouter);
 
 // =======================
 // Home Route

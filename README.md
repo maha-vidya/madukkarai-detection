@@ -6,28 +6,32 @@ Early-warning console for **elephant, tiger, leopard, gaur and wild-boar** sight
 
 ## Pages
 
+Look and layout follow the ASTROX console (logo, sidebar, top bar with **Ctrl+K search** over pages,
+missions and alerts, a **bell** with the active alerts, and a system-status menu). Everything shown
+comes from the real database: a **mission** is one drone / webcam / video scan from *Start mission*
+to *End mission*, or one image check.
+
 | Page | What the operator does there |
-|---|---|
-| **Dashboard** (`/`) | Active alerts, counts, 7-day map of alerts and cameras, recent alerts, alerts per animal |
-| **Detect (image)** (`/detect`) | Type the classes, upload a photo; threat animals boxed by level, alert logged |
-| **Live & Video** (`/monitor`) | Scan the **drone's live video** (RTSP from the drone / gimbal camera, or an RTMP push from the drone app), a **webcam / HDMI-USB capture**, or a **recorded video file** every 1–10 s. Sightings list; in a video, click one to jump to that moment |
-| **Alerts & Cameras** (`/alerts`) | Tabs: alert log (evidence photo, notification results, acknowledge + note) · cameras (click the map to place) · threat levels, per-animal confidence and alert channels |
-| **Settings** (`/settings`) | Login email, password, display name, and live status of server / database / AI service |
-
-Every page shows a **red alarm banner** while alerts are active, with a siren, toast and desktop
-notification for new ones. The top bar shows whether the server, database and AI service are up.
-
-Default threat levels: elephant **critical** · tiger, leopard **high** · gaur, wild boar **medium**.
+|------|------------------------------|
+| **Dashboard** (`/`) | Drone feed state, 30-day missions / objects / alerts / sightings, system status (backend, database, AI, video server), mission activity chart, latest alerts, threat map, last 5 missions |
+| **Live Drone / Webcam** (`/webcam`) | Connect the **drone's live video** (RTSP from the drone / gimbal camera, or an RTMP push from the drone app) or a **webcam / HDMI-USB capture**, then **Start mission**: a frame is scanned every 1–10 s. Detection Result panel, settings panel, and a table of every object found (search, filter, sort, CSV) |
+| **Image Detection** (`/image-detection`) | Type the classes, upload a photo; threat animals boxed by level, alert logged, saved as an image mission |
+| **Video Detection** (`/video-detection`) | Load a recorded drone video, Start mission, play it; click a row to jump to that moment |
+| **Mission Report** (`/history`, `/history/:id`) | Every mission with filters (source, time, alerts only, text) and CSV export. A mission's page: frames, detections, alerts, highest level, what was searched and found, and each sighting with its evidence photo (acknowledge, CSV, print / PDF, delete for admins) |
+| **Alert Rules** (`/alerts`) | Tabs: rules (threat animals, levels, per-animal confidence, notification channels) · alert log (evidence photo, notification results, acknowledge + note) · cameras (click the map to place) |
+| **Analytics** (`/analytics`) | Filter by source and Today / 7 / 30 days / All: alerts per day by level, missions per day, alerts by animal, level, hour of day and camera, objects found; CSV |
+| **Profile** (`/profile`) | Name, login email, password, session |
+| **Settings** (`/settings`) | Drone camera RTSP address and feed status, default "look for" classes (all operators), scan interval, siren and desktop notifications, light / dark display, system status |
 
 ## How detection works
 
 1. YOLOE searches **only the classes the operator types** (default `elephant, tiger, leopard, gaur,
    wild boar`; nothing is added). An empty box uses the standard trained model.
-2. A found class raises an alarm only if it is a threat animal ("Counts as" names in the Threat
+2. A found class raises an alarm only if it is a threat animal ("Counts as" names in Alert Rules
    levels tab) and clears **that animal's** minimum confidence. Anything else is shown grey, no alarm.
 3. A threat → an alert (image kept as evidence) → email / SMS / WhatsApp if configured.
-4. Live & Video: while the same animal stays in view at the same camera, frames add **sightings** to
-   one alert ("seen 12×") instead of a new alert every few seconds (`LIVE_MERGE_MINUTES`, default 5).
+4. Live / video missions: while the same animal stays in view at the same camera, frames add **sightings** to
+   one alert of that mission ("seen 12×") instead of a new alert every few seconds (`LIVE_MERGE_MINUTES`, default 5).
 
 Because YOLOE must pick one of the typed names, an animal you did not type can be given the
 closest one: in tests a water buffalo and a wild boar came back as "gaur", a bison as "elephant".
@@ -77,12 +81,13 @@ drone app (DJI etc.) --RTMP push--/
      bluenviron/mediamtx:1
    ```
 2. Put the computer on the drone's network (controller Wi-Fi / Ethernet).
-3. **Live & Video → Drone**:
-   - *Drone camera (RTSP)*: enter the camera's RTSP address (from its manual, e.g.
-     `rtsp://192.168.144.25:8554/main.264`), Save, Connect.
-   - *Pushed stream (RTMP)*: in the drone app's RTMP live-stream setting enter
-     `rtmp://<this-computer-LAN-IP>:1935/push`, start streaming, Connect.
-4. Pick the camera/location (for the map pin), press **Start scanning**.
+3. *Drone camera (RTSP)*: in **Settings → Connected drone** enter the camera's RTSP address (from
+   its manual, e.g. `rtsp://192.168.144.25:8554/main.264`) and Save.
+   *Pushed stream (RTMP)*: in the drone app's RTMP live-stream setting enter
+   `rtmp://<this-computer-LAN-IP>:1935/push` and start streaming.
+4. **Live Drone / Webcam → Drone**: pick the feed, **Connect drone**, pick the camera/location (for
+   the map pin), press **Start mission**. **End mission** when the patrol is over; the report is in
+   **Mission Report**.
 
 The top-bar status and error messages say which part is missing (MediaMTX not running, no video
 from the drone, nothing pushed yet). Viewing from another computer: add this computer's LAN IP to
@@ -109,9 +114,11 @@ from the drone, nothing pushed yet). Viewing from another computer: add this com
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/auth/login` · `GET/PUT /api/auth/profile` · `PUT /api/auth/change-password` | Account |
-| `POST /api/threat/detect` | Image (multipart `file`, `classes`, `cameraId`, `mode=live`) → detections + alert |
+| `POST /api/threat/detect` | Image (multipart `file`, `classes`, `cameraId`, `mode=live`, `missionId`) → detections + alert. Without `missionId` an image check is saved as its own mission |
 | `POST /api/threat/ingest` | Header `X-Ingest-Key`; JSON `{ cameraId, detections: [{class, confidence, bbox}], imageBase64? }` |
-| `GET/PUT /api/threat/config` | Threat animals, levels, confidence (PUT: admin) |
+| `GET/PUT /api/threat/config` · `PUT /api/threat/default-search` | Threat animals, levels, confidence, default search (PUT: admin) |
+| `GET/POST /api/missions` · `GET /:id` · `POST /:id/end` · `DELETE /:id` | Missions: list (`source`, `range`, `q`, `threats=1`, `page`), start, report with its alerts, end, delete (admin) |
+| `GET /api/analytics?range=today\|7d\|30d\|all&source=` | Totals and per-day / animal / level / hour / camera / object counts |
 | `GET /api/alerts` · `/stats` · `/:id/image` · `PATCH /:id/acknowledge` · `POST /acknowledge-all` | Alert log |
 | `GET/POST/PUT/DELETE /api/cameras` | Camera positions (changes: admin) |
 | `GET /api/stream/feeds` · `PUT /api/stream/drone` · `POST /api/stream/whep/:feed` | Drone feeds: status, camera address (admin), WebRTC handshake (SDP) |

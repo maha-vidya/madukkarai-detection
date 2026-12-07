@@ -60,7 +60,7 @@ export const whep = async (req, res) => {
         if (feed === "drone" && !(await ensureDronePath())) {
             return res.status(409).json({
                 success: false,
-                message: "No drone camera address set. Enter it under Live & Video → Drone."
+                message: "No drone camera address set. Enter it under Settings → Connected drone."
             });
         }
         const { status, answer } = await whepOffer(feed, req.body);

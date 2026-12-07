@@ -25,7 +25,7 @@ export const DEFAULT_THREATS = [
 ];
 
 // The AI service accepts at most 20 class names per request.
-// Default text in the Detect page's class box.
+// Default "look for" text until an admin changes it in Settings.
 export const DEFAULT_SEARCH = "elephant, tiger, leopard, gaur, wild boar";
 
 export const MAX_PROMPT_CLASSES = 20;

@@ -6,7 +6,7 @@ import Alert from "../models/Alert.js";
 import { THREAT_LEVELS } from "../config/threats.js";
 import { ALERT_IMAGE_DIR } from "./threat.controller.js";
 
-const toJSON = (a) => ({
+export const alertToJSON = (a) => ({
     id: a._id,
     level: a.level,
     primaryThreat: a.primaryThreat,
@@ -16,6 +16,7 @@ const toJSON = (a) => ({
     source: a.source,
     cameraId: a.camera,
     cameraName: a.cameraName,
+    missionId: a.mission ?? null,
     location: a.location?.lat != null ? a.location : null,
     hasImage: Boolean(a.imageFile),
     imageWidth: a.imageWidth,
@@ -43,7 +44,7 @@ export const listAlerts = async (req, res) => {
 
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
     const alerts = await Alert.find(q).sort({ createdAt: -1 }).limit(limit).lean();
-    res.json({ success: true, alerts: alerts.map(toJSON) });
+    res.json({ success: true, alerts: alerts.map(alertToJSON) });
 };
 
 // GET /api/alerts/stats
@@ -88,7 +89,7 @@ const findAlert = async (req, res) => {
 // GET /api/alerts/:id
 export const getAlert = async (req, res) => {
     const alert = await findAlert(req, res);
-    if (alert) res.json({ success: true, alert: toJSON(alert) });
+    if (alert) res.json({ success: true, alert: alertToJSON(alert) });
 };
 
 // PATCH /api/alerts/:id/acknowledge   { note? }
@@ -102,7 +103,7 @@ export const acknowledgeAlert = async (req, res) => {
     }
     if (typeof req.body?.note === "string") alert.note = req.body.note.slice(0, 1000);
     await alert.save();
-    res.json({ success: true, alert: toJSON(alert) });
+    res.json({ success: true, alert: alertToJSON(alert) });
 };
 
 // POST /api/alerts/acknowledge-all
