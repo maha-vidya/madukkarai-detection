@@ -21,6 +21,10 @@ export const missionToJSON = (m) => ({
     startedAt: m.startedAt,
     endedAt: m.endedAt ?? null,
     lastFrameAt: m.lastFrameAt ?? null,
+    mediaDuration: m.mediaDuration ?? null,
+    coveredSeconds: m.coveredSeconds ?? null,
+    skippedSeconds: m.skippedSeconds ?? null,
+    completed: m.completed ?? null,
     framesScanned: m.framesScanned ?? 0,
     threatFrames: m.threatFrames ?? 0,
     detections: m.detections ?? 0,
@@ -100,13 +104,25 @@ export const createMission = async (req, res) => {
     res.status(201).json({ success: true, mission: missionToJSON(m) });
 };
 
-// POST /api/missions/:id/end
+const secs = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.min(Number(v), 864000) : undefined);
+
+// POST /api/missions/:id/end   { mediaDuration?, coveredSeconds?, skippedSeconds? }  (video files)
 export const endMission = async (req, res) => {
     const m = await findMission(req, res);
     if (!m) return;
     if (m.status !== "ended") {
         m.status = "ended";
         m.endedAt = new Date();
+        if (m.source === "video") {
+            const duration = secs(req.body?.mediaDuration);
+            const covered = secs(req.body?.coveredSeconds) ?? 0;
+            const skipped = secs(req.body?.skippedSeconds) ?? 0;
+            if (duration) m.mediaDuration = duration;
+            m.coveredSeconds = covered;
+            m.skippedSeconds = skipped;
+            // Within 1.5 s of the end and nothing jumped over = fully analysed.
+            m.completed = Boolean(duration) && covered >= duration - 1.5 && skipped < 1;
+        }
         await m.save();
     }
     res.json({ success: true, mission: missionToJSON(m) });

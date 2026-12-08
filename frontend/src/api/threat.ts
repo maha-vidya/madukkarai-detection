@@ -8,6 +8,10 @@ export interface ThreatDef {
   label: string;
   level: ThreatLevel;
   minConfidence: number;
+  /** Alert only when at least this many of the animal are in one frame. */
+  minCount: number;
+  /** Switched-off rules are not searched for at all. */
+  enabled: boolean;
   prompts: string[];
 }
 
@@ -237,6 +241,18 @@ export interface Mission {
   alertCount: number;
   topLevel: ThreatLevel | null;
   createdBy: string;
+  /** Video missions only: length of the video and how much of it was scanned. */
+  mediaDuration: number | null;
+  coveredSeconds: number | null;
+  skippedSeconds: number | null;
+  /** Video missions only: true when the whole video was analysed; null otherwise. */
+  completed: boolean | null;
+}
+
+export interface VideoCoverage {
+  mediaDuration: number;
+  coveredSeconds: number;
+  skippedSeconds: number;
 }
 
 export type Range = "today" | "7d" | "30d" | "all";
@@ -268,8 +284,8 @@ export const missionApi = {
     api.get<{ mission: Mission; alerts: ThreatAlert[] }>(`/missions/${id}`, { headers: auth() }),
   start: (body: { source: MissionSource; name?: string; cameraId?: string; mediaName?: string }) =>
     api.post<{ mission: Mission }>("/missions", body, { headers: auth() }),
-  end: (id: string) =>
-    api.post<{ mission: Mission }>(`/missions/${id}/end`, {}, { headers: auth() }),
+  end: (id: string, coverage?: VideoCoverage) =>
+    api.post<{ mission: Mission }>(`/missions/${id}/end`, coverage ?? {}, { headers: auth() }),
   remove: (id: string) => api.delete(`/missions/${id}`, { headers: auth() }),
 };
 

@@ -126,6 +126,7 @@ function MissionReportPage() {
         "alerts",
         "top_level",
         "objects",
+        "video_complete",
       ],
       data.missions.map((m) => [
         m.id,
@@ -143,6 +144,7 @@ function MissionReportPage() {
         Object.entries(m.objects)
           .map(([k, n]) => `${n} ${k}`)
           .join("; "),
+        m.completed === null ? "" : m.completed ? "yes" : "no",
       ]),
     );
   };
@@ -293,6 +295,19 @@ function MissionReportPage() {
                           {m.status === "active" && (
                             <span className="ml-2 rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-bold text-destructive uppercase">
                               live
+                            </span>
+                          )}
+                          {m.source === "video" && m.completed === true && (
+                            <span className="ml-2 rounded-full bg-success/10 px-1.5 py-0.5 text-[10px] font-bold text-success uppercase">
+                              complete
+                            </span>
+                          )}
+                          {m.source === "video" && m.completed === false && (
+                            <span
+                              className="ml-2 rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning uppercase"
+                              title={`Only ${Math.round(m.coveredSeconds ?? 0)} of ${Math.round(m.mediaDuration ?? 0)} seconds scanned`}
+                            >
+                              incomplete
                             </span>
                           )}
                         </td>

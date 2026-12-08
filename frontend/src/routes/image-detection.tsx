@@ -173,18 +173,20 @@ function ImageDetectionPage() {
         {config && (
           <div className="mt-4 flex flex-wrap gap-2 text-xs">
             <span className="text-muted-foreground">Detects only:</span>
-            {config.threats.map((t) => (
-              <span
-                key={t.key}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1"
-              >
+            {config.threats
+              .filter((t) => t.enabled !== false)
+              .map((t) => (
                 <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: LEVEL_COLOR[t.level] }}
-                />
-                {t.label}
-              </span>
-            ))}
+                  key={t.key}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-2.5 py-1"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ background: LEVEL_COLOR[t.level] }}
+                  />
+                  {t.label}
+                </span>
+              ))}
           </div>
         )}
       </Panel>

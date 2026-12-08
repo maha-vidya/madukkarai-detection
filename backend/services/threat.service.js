@@ -39,6 +39,12 @@ export const validateConfig = (input) => {
         if (!THREAT_LEVELS.includes(level)) return { error: `Threat "${key}": level must be one of ${THREAT_LEVELS.join(", ")}.` };
         if (!(minConfidence > 0 && minConfidence <= 1)) return { error: `Threat "${key}": minConfidence must be in (0, 1].` };
         if (prompts.length === 0) return { error: `Threat "${key}" needs at least one prompt.` };
+        // Alert only when at least this many are in one frame (1 = any sighting).
+        const minCount = t?.minCount === undefined ? 1 : Number(t.minCount);
+        if (!(Number.isInteger(minCount) && minCount >= 1 && minCount <= 50)) {
+            return { error: `Threat "${key}": count must be a whole number from 1 to 50.` };
+        }
+        const enabled = t?.enabled !== false;
 
         for (const p of prompts) {
             if (promptOwner.has(p)) return { error: `Prompt "${p}" is used by both "${promptOwner.get(p)}" and "${key}".` };
@@ -46,9 +52,13 @@ export const validateConfig = (input) => {
         }
 
         keys.add(key);
-        threats.push({ key, label, level, minConfidence, prompts });
+        threats.push({ key, label, level, minConfidence, minCount, enabled, prompts });
     }
 
+    if (!threats.some((t) => t.enabled)) return { error: "Keep at least one rule switched on." };
+    if (threats.filter((t) => t.enabled).length > MAX_PROMPT_CLASSES) {
+        return { error: `At most ${MAX_PROMPT_CLASSES} rules can be on at once.` };
+    }
     return { config: { threats } };
 };
 
@@ -93,13 +103,24 @@ export const parseClasses = (raw) => {
  */
 export const classifyDetections = (detections, config) => {
     const byPrompt = new Map();
-    config.threats.forEach((t) => t.prompts.forEach((p) => byPrompt.set(p, t)));
+    config.threats
+        .filter((t) => t.enabled !== false)
+        .forEach((t) => t.prompts.forEach((p) => byPrompt.set(p, t)));
 
-    return (Array.isArray(detections) ? detections : []).map((d) => {
+    const list = Array.isArray(detections) ? detections : [];
+    const confident = list.map((d) => {
+        const threat = byPrompt.get(norm(d.class ?? d.className));
+        return threat && (Number(d.confidence) || 0) >= threat.minConfidence ? threat : null;
+    });
+    // "Count >= N" rules: how many of each animal cleared its confidence in this frame.
+    const perThreat = {};
+    confident.forEach((t) => t && (perThreat[t.key] = (perThreat[t.key] ?? 0) + 1));
+
+    return list.map((d, i) => {
         const className = String(d.class ?? d.className ?? "");
         const confidence = Number(d.confidence) || 0;
-        const threat = byPrompt.get(norm(className));
-        const isThreat = Boolean(threat && confidence >= threat.minConfidence);
+        const threat = confident[i];
+        const isThreat = Boolean(threat && perThreat[threat.key] >= (threat.minCount ?? 1));
 
         return {
             className,
@@ -143,9 +164,9 @@ export const summarizeThreats = (classified) => {
 };
 
 /**
- * The fixed list YOLOE searches: one name per configured threat animal
+ * The fixed list YOLOE searches: one name per switched-on alert rule
  * (its first "counts as" name), e.g. "elephant, tiger, leopard, gaur, wild boar".
  * Operators cannot change it; admins change the animals in Alert Rules.
  */
 export const searchClasses = (config) =>
-    parseClasses(config.threats.map((t) => t.prompts[0]).filter(Boolean));
+    parseClasses(config.threats.filter((t) => t.enabled !== false).map((t) => t.prompts[0]).filter(Boolean));

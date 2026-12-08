@@ -26,6 +26,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   apiError,
   cameraApi,
   missionApi,
@@ -46,7 +56,7 @@ import { drawDetections } from "@/lib/draw-detections";
 import { connectWhep } from "@/lib/whep";
 import { LEVEL_COLOR, NEUTRAL_COLOR, countsText } from "@/lib/threat-ui";
 import { downloadCsv } from "@/lib/csv";
-import { readPrefs } from "@/lib/prefs";
+import { readPrefs, savePrefs } from "@/lib/prefs";
 
 /** drone = MediaMTX WebRTC, live = webcam / capture card, file = video file. */
 export type Source = "drone" | "live" | "file";
@@ -91,6 +101,133 @@ const waitForFrames = (v: HTMLVideoElement, ms: number) =>
     }, ms);
     v.addEventListener("loadeddata", done);
   });
+
+/* ---------- video coverage ---------- */
+
+type EndReason = "operator" | "ended" | "changed" | "unmount" | "error";
+interface Coverage {
+  duration: number;
+  /** One flag per second of video: 1 when it played while the mission was live. */
+  marks: Uint8Array;
+  /** Last playback position seen (null right after a seek). */
+  prev: number | null;
+}
+interface CoverageView {
+  duration: number;
+  covered: number;
+  at: number;
+}
+/** A jump larger than this between two timeupdates is a seek, not playback. */
+const MAX_STEP = 1.5;
+
+const emptyCoverage = (duration: number): Coverage => {
+  const d = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  return { duration: d, marks: new Uint8Array(Math.ceil(d)), prev: null };
+};
+
+function markPlayed(c: Coverage, t: number) {
+  if (!c.duration || !Number.isFinite(t)) return;
+  const prev = c.prev;
+  c.prev = t;
+  if (prev == null || t <= prev || t - prev > MAX_STEP) return;
+  const last = Math.min(c.marks.length - 1, Math.ceil(t) - 1);
+  for (let i = Math.floor(prev); i <= last; i++) c.marks[i] = 1;
+}
+
+const coveredSeconds = (c: Coverage) =>
+  Math.min(
+    c.duration,
+    c.marks.reduce((n, m) => n + m, 0),
+  );
+
+/** Seconds jumped over: unscanned seconds before the furthest point reached. */
+function skippedSeconds(c: Coverage) {
+  const furthest = c.marks.lastIndexOf(1);
+  let n = 0;
+  for (let i = 0; i < furthest; i++) if (!c.marks[i]) n++;
+  return n;
+}
+
+const isCovered = (c: Coverage) =>
+  c.duration > 0 && coveredSeconds(c) >= c.duration - 1.5 && skippedSeconds(c) < 1;
+
+const coverageReport = (c: Coverage) => ({
+  mediaDuration: Math.round(c.duration * 10) / 10,
+  coveredSeconds: coveredSeconds(c),
+  skippedSeconds: skippedSeconds(c),
+});
+
+function announceVideoResult(
+  m: Pick<Mission, "completed" | "coveredSeconds" | "mediaDuration">,
+  why: EndReason,
+) {
+  if (m.completed) {
+    toast.success("Video analysis complete", {
+      description: `The whole video (${fmtTime(m.mediaDuration ?? 0)}) was scanned.`,
+    });
+    return;
+  }
+  const what = `Only ${fmtTime(m.coveredSeconds ?? 0)} of ${fmtTime(m.mediaDuration ?? 0)} was scanned`;
+  const lead =
+    why === "unmount"
+      ? "You left the page"
+      : why === "changed"
+        ? "The video was changed"
+        : why === "error"
+          ? "Scanning stopped on an error"
+          : why === "ended"
+            ? "Parts of the video were skipped"
+            : "Mission ended early";
+  toast.warning("Video analysis NOT completed", {
+    description: `${lead}. ${what} — the mission is saved as incomplete.`,
+    duration: 12000,
+  });
+}
+
+function VideoProgress({
+  coverage,
+  scanning,
+  completed,
+}: {
+  coverage: CoverageView;
+  scanning: boolean;
+  completed: boolean | null;
+}) {
+  const pct = coverage.duration ? Math.min(100, (coverage.covered / coverage.duration) * 100) : 0;
+  const tone =
+    completed === true ? "bg-success" : completed === false ? "bg-warning" : "bg-primary";
+  return (
+    <div className="mt-3 rounded-xl border border-border/60 bg-background/40 px-3 py-2.5">
+      <div className="mb-1.5 flex items-center justify-between text-xs">
+        <span className="text-muted-foreground">
+          {completed === true
+            ? "Video analysis complete"
+            : completed === false
+              ? "Video analysis not completed"
+              : scanning
+                ? "Video analysed so far"
+                : "Video coverage"}
+        </span>
+        <span className="font-mono">
+          {fmtTime(coverage.covered)} / {fmtTime(coverage.duration)} · {Math.round(pct)}%
+        </span>
+      </div>
+      <div
+        className="h-2 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label="Video analysed"
+        aria-valuenow={Math.round(pct)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className={`h-full rounded-full transition-[width] ${tone}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 export const fmtTime = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -152,7 +289,7 @@ export function ScanConsole({
       .catch(() => {});
     threatApi
       .getConfig()
-      .then(({ data }) => setThreats(data.config.threats))
+      .then(({ data }) => setThreats(data.config.threats.filter((t) => t.enabled !== false)))
       .catch(() => {});
   }, []);
 
@@ -175,19 +312,38 @@ export function ScanConsole({
     setStreaming(false);
   }, []);
 
+  /*
+   * Video coverage: which seconds of the video actually played while the
+   * mission was live. A mission over a video file is only "complete" when
+   * every second was scanned; otherwise the operator is told it was not.
+   */
+  const coverRef = useRef<Coverage>(emptyCoverage(0));
+  const [coverage, setCoverage] = useState<CoverageView>({ duration: 0, covered: 0, at: 0 });
+  const syncCoverage = useCallback(() => {
+    const c = coverRef.current;
+    const v = videoRef.current;
+    setCoverage({ duration: c.duration, covered: coveredSeconds(c), at: v?.currentTime ?? 0 });
+  }, []);
+
   /** End the running mission (scan stopped, feed lost, page left). */
+  // The mission being scanned right now (set on start, cleared on end; never re-set from state).
   const missionRef = useRef<Mission | null>(null);
-  missionRef.current = mission;
-  const endMission = useCallback(async () => {
+  const endMission = useCallback(async (why: EndReason = "operator") => {
     const m = missionRef.current;
     missionRef.current = null;
     setScanning(false);
     if (!m) return;
+    const isVideo = m.source === "video";
+    const cov = isVideo ? coverageReport(coverRef.current) : undefined;
+    // Stop the video too, so it is obvious that nothing more is being scanned.
+    if (isVideo && why !== "unmount") videoRef.current?.pause();
     try {
-      const { data } = await missionApi.end(m.id);
-      setMission(data.mission);
+      const { data } = await missionApi.end(m.id, cov);
+      if (why !== "unmount") setMission(data.mission);
+      if (isVideo) announceVideoResult(data.mission, why);
     } catch {
       /* it still shows as active in the report; harmless */
+      if (isVideo && cov) announceVideoResult({ ...m, ...cov, completed: false }, why);
     }
     notifyMissionsChanged();
   }, []);
@@ -196,10 +352,46 @@ export function ScanConsole({
   useEffect(
     () => () => {
       stopStream();
-      void endMission();
+      void endMission("unmount");
     },
     [stopStream, endMission],
   );
+
+  // Closing the tab or reloading in the middle of a video scan loses the rest.
+  useEffect(() => {
+    if (!scanning || source !== "file") return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [scanning, source]);
+
+  // The video is fully played or the operator asked to end early.
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const requestEnd = () => {
+    if (source === "file" && !isCovered(coverRef.current)) setConfirmEnd(true);
+    else void endMission("operator");
+  };
+
+  const onTimeUpdate = () => {
+    const v = videoRef.current;
+    if (!v || source !== "file") return;
+    if (missionRef.current && !v.seeking) markPlayed(coverRef.current, v.currentTime);
+    else coverRef.current.prev = null;
+    syncCoverage();
+  };
+
+  const onVideoEnded = async () => {
+    if (source !== "file" || !missionRef.current) return;
+    const v = videoRef.current;
+    if (v) markPlayed(coverRef.current, v.duration);
+    syncCoverage();
+    // The final stretch may not have had a frame yet: scan the last one.
+    await scanOnce(true);
+    void endMission("ended");
+  };
   useEffect(() => () => void (file && URL.revokeObjectURL(file.url)), [file]);
 
   const startStream = async () => {
@@ -288,14 +480,14 @@ export function ScanConsole({
   };
 
   const switchSource = (s: Source) => {
-    void endMission();
+    void endMission("changed");
     setLast(null);
     stopStream();
     setSource(s);
   };
 
   const pickFile = (f: File) => {
-    void endMission();
+    void endMission("changed");
     setLast(null);
     setFile({ url: URL.createObjectURL(f), name: f.name });
   };
@@ -319,12 +511,12 @@ export function ScanConsole({
   };
 
   /** Send one frame. Returns false if scanning should stop. */
-  const scanOnce = useCallback(async (): Promise<boolean> => {
-    if (busyRef.current) return true;
+  const scanOnce = useCallback(async (final = false): Promise<boolean> => {
+    if (busyRef.current && !final) return true;
     const v = videoRef.current;
     const { cameraId: cam, source: src, missionId } = opts.current;
     if (!missionId) return false;
-    if (src === "file" && v && (v.paused || v.ended)) return true; // wait while paused
+    if (!final && src === "file" && v && (v.paused || v.ended)) return true; // wait while paused
     busyRef.current = true;
     try {
       const frame = await grabFrame();
@@ -381,7 +573,7 @@ export function ScanConsole({
     const tick = async () => {
       if (stopped) return;
       const ok = await scanOnce();
-      if (!ok && !stopped) void endMission();
+      if (!ok && !stopped) void endMission("error");
     };
     void tick();
     const id = window.setInterval(tick, every * 1000);
@@ -401,6 +593,16 @@ export function ScanConsole({
         mediaName: source === "file" ? file?.name : source === "live" ? undefined : feed,
         name: undefined,
       });
+      if (source === "file") {
+        const v = videoRef.current;
+        coverRef.current = emptyCoverage(v?.duration ?? 0);
+        if (v) {
+          if (v.ended) v.currentTime = 0;
+          coverRef.current.prev = v.currentTime;
+          void v.play().catch(() => {});
+        }
+        syncCoverage();
+      }
       missionRef.current = data.mission;
       setMission(data.mission);
       setFrames(0);
@@ -508,8 +710,18 @@ export function ScanConsole({
               controls={source === "file"}
               muted
               playsInline
-              onLoadedMetadata={() => setLast(null)}
+              onLoadedMetadata={(e) => {
+                setLast(null);
+                coverRef.current = emptyCoverage(e.currentTarget.duration);
+                syncCoverage();
+              }}
+              onSeeking={() => {
+                coverRef.current.prev = null;
+              }}
               onSeeked={() => setLast(null)}
+              onTimeUpdate={onTimeUpdate}
+              onPause={syncCoverage}
+              onEnded={() => void onVideoEnded()}
               className="block h-auto max-h-[70vh] w-full"
             />
             <canvas ref={overlayRef} className="pointer-events-none absolute top-0 left-0" />
@@ -559,7 +771,7 @@ export function ScanConsole({
                 variant="outline"
                 className="rounded-xl"
                 onClick={() => {
-                  void endMission();
+                  void endMission("changed");
                   setFile(null);
                   setLast(null);
                 }}
@@ -569,11 +781,7 @@ export function ScanConsole({
             )}
 
             {scanning ? (
-              <Button
-                variant="destructive"
-                className="rounded-xl"
-                onClick={() => void endMission()}
-              >
+              <Button variant="destructive" className="rounded-xl" onClick={requestEnd}>
                 <Square className="h-4 w-4" /> End mission
               </Button>
             ) : (
@@ -604,9 +812,15 @@ export function ScanConsole({
               </p>
               <p className="truncate text-sm">
                 {scanning
-                  ? `Scanning every ${every}s · ${frames} frame${frames === 1 ? "" : "s"} · ${alertsRaised} new alert${alertsRaised === 1 ? "" : "s"}`
+                  ? source === "file" && videoRef.current?.paused
+                    ? `Paused at ${fmtTime(coverage.at)} — analysis not complete. Press play to continue.`
+                    : `Scanning every ${every}s · ${frames} frame${frames === 1 ? "" : "s"} · ${alertsRaised} new alert${alertsRaised === 1 ? "" : "s"}`
                   : mission
-                    ? `Mission ended · ${frames} frames scanned`
+                    ? mission.source === "video" && mission.completed === false
+                      ? `Analysis NOT complete · ${fmtTime(mission.coveredSeconds ?? 0)} of ${fmtTime(mission.mediaDuration ?? 0)} scanned`
+                      : mission.source === "video" && mission.completed
+                        ? `Video analysis complete · ${frames} frames scanned`
+                        : `Mission ended · ${frames} frames scanned`
                     : ready
                       ? source === "file"
                         ? "Press Start mission, then play the video."
@@ -620,6 +834,35 @@ export function ScanConsole({
               {dets.length} in frame
             </span>
           </div>
+
+          {source === "file" && file && coverage.duration > 0 && (scanning || mission) && (
+            <VideoProgress
+              coverage={coverage}
+              scanning={scanning}
+              completed={scanning ? null : (mission?.completed ?? null)}
+            />
+          )}
+
+          <AlertDialog open={confirmEnd} onOpenChange={setConfirmEnd}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Video analysis not completed</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Only {fmtTime(coverage.covered)} of {fmtTime(coverage.duration)} has been scanned.
+                  Animals in the rest of the video will not be detected. End the mission anyway?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep scanning</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={() => void endMission("operator")}
+                >
+                  End incomplete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </Panel>
 
         <div className="space-y-4">
@@ -851,7 +1094,9 @@ export function ScanConsole({
                   <select
                     id="every"
                     value={every}
-                    onChange={(e) => setEvery(Number(e.target.value))}
+                    onChange={(e) =>
+                      setEvery(savePrefs({ scanEvery: Number(e.target.value) }).scanEvery)
+                    }
                     className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
                   >
                     {INTERVALS.map((s) => (

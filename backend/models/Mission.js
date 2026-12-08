@@ -16,6 +16,13 @@ const missionSchema = new mongoose.Schema(
         endedAt: Date,
         lastFrameAt: Date,
 
+        // Video files: how much was analysed. completed = played to the end
+        // with nothing skipped; false = stopped early or parts skipped.
+        mediaDuration: Number,      // seconds
+        coveredSeconds: Number,     // furthest point scanned
+        skippedSeconds: Number,     // jumped over while scanning
+        completed: { type: Boolean, default: null },
+
         framesScanned: { type: Number, default: 0 },
         threatFrames: { type: Number, default: 0 },
         detections: { type: Number, default: 0 },    // total boxes over all frames

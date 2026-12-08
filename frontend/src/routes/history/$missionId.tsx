@@ -1,6 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertTriangle,
+  CheckCircle2,
   ArrowLeft,
   Check,
   Clock,
@@ -31,6 +33,7 @@ import { notifyAlertsChanged } from "@/components/threat/AlertWatcher";
 import { downloadCsv } from "@/lib/csv";
 import { LEVEL_COLOR, countsText } from "@/lib/threat-ui";
 import { SOURCE_ICON, fmtDate, fmtDuration } from "@/lib/mission-ui";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/history/$missionId")({
   head: () => ({
@@ -234,39 +237,28 @@ function MissionDetailPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Panel title="Searched for" subtitle="The classes YOLOE was asked to find">
-          {mission.classes.length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {mission.classes.map((c) => (
-                <span
-                  key={c}
-                  className="rounded-full border border-border/70 px-2.5 py-0.5 text-sm"
-                >
-                  {c}
+      {mission.source === "video" && mission.status === "ended" && mission.completed !== null && (
+        <VideoCoverageBanner mission={mission} />
+      )}
+
+      <Panel
+        title="Objects found"
+        subtitle={`Most of each class seen in one frame · searched for: ${mission.classes.join(", ") || "standard model"}`}
+      >
+        {Object.keys(mission.objects).length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {Object.entries(mission.objects)
+              .sort((a, b) => b[1] - a[1])
+              .map(([k, n]) => (
+                <span key={k} className="rounded-full bg-muted px-2.5 py-0.5 text-sm">
+                  <span className="font-mono">{n}</span> {k}
                 </span>
               ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Standard model (no class list).</p>
-          )}
-        </Panel>
-        <Panel title="Objects found" subtitle="Most of each class seen in one frame">
-          {Object.keys(mission.objects).length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {Object.entries(mission.objects)
-                .sort((a, b) => b[1] - a[1])
-                .map(([k, n]) => (
-                  <span key={k} className="rounded-full bg-muted px-2.5 py-0.5 text-sm">
-                    <span className="font-mono">{n}</span> {k}
-                  </span>
-                ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Nothing was found.</p>
-          )}
-        </Panel>
-      </div>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Nothing was found.</p>
+        )}
+      </Panel>
 
       <Panel
         title="Sightings"
@@ -368,3 +360,45 @@ function Tile({
     </div>
   );
 }
+
+/** Tells the reader whether the whole video was analysed. */
+function VideoCoverageBanner({ mission }: { mission: Mission }) {
+  const dur = mission.mediaDuration ?? 0;
+  const cov = Math.min(mission.coveredSeconds ?? 0, dur);
+  const pct = dur ? Math.round((cov / dur) * 100) : 0;
+  const ok = mission.completed === true;
+  return (
+    <div
+      role="status"
+      className={cn(
+        "flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 text-sm",
+        ok ? "border-success/40 bg-success/10" : "border-warning/50 bg-warning/10",
+      )}
+    >
+      {ok ? (
+        <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+      ) : (
+        <AlertTriangle className="h-5 w-5 shrink-0 text-warning" />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">
+          {ok ? "Video analysis complete" : "Video analysis NOT completed"}
+        </p>
+        <p className="text-muted-foreground">
+          {ok
+            ? `The whole video (${fmtSecs(dur)}) was scanned.`
+            : `Only ${fmtSecs(cov)} of ${fmtSecs(dur)} (${pct}%) was scanned${
+                mission.skippedSeconds
+                  ? `, ${fmtSecs(mission.skippedSeconds)} skipped by seeking`
+                  : ""
+              }. Animals in the rest of the video may have been missed — run the video again to finish.`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const fmtSecs = (s: number) => {
+  const t = Math.round(s);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+};

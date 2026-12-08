@@ -91,3 +91,26 @@ test("config validation", () => {
 test("searches only the fixed threat animals, one name each", () => {
     assert.deepEqual(searchClasses(defaultConfig()), ["elephant", "tiger", "leopard", "gaur", "wild boar"]);
 });
+
+test("rules are dynamic: switched-off rules are not searched and never alarm", () => {
+    const config = defaultConfig();
+    config.threats.find((t) => t.key === "tiger").enabled = false;
+    assert.deepEqual(searchClasses(config), ["elephant", "leopard", "gaur", "wild boar"]);
+    const out = classifyDetections([{ class: "tiger", confidence: 0.9, bbox: [0, 0, 1, 1] }], config);
+    assert.equal(out[0].isThreat, false);
+});
+
+test("count rule: alarm only when at least N are in the frame", () => {
+    const config = defaultConfig();
+    config.threats.find((t) => t.key === "wild_boar").minCount = 3;
+    const boar = { class: "wild boar", confidence: 0.8, bbox: [0, 0, 1, 1] };
+    assert.equal(summarizeThreats(classifyDetections([boar, boar], config)), null);
+    assert.equal(summarizeThreats(classifyDetections([boar, boar, boar], config)).counts.wild_boar, 3);
+});
+
+test("validation: count range and at least one rule on", () => {
+    const config = defaultConfig();
+    assert.match(validateConfig({ threats: [{ ...config.threats[0], minCount: 0 }] }).error, /count/);
+    assert.match(validateConfig({ threats: config.threats.map((t) => ({ ...t, enabled: false })) }).error, /at least one/);
+    assert.equal(validateConfig({ threats: [{ ...config.threats[0], minCount: undefined }] }).config.threats[0].minCount, 1);
+});

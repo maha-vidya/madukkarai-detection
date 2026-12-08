@@ -228,24 +228,6 @@ function AnalyticsPage() {
           </ChartBox>
         </Panel>
 
-        <Panel title="Missions per day" subtitle="Scans run (all sources)">
-          <ChartBox empty={!t?.missions}>
-            <BarChart data={perDay}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
-              <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={32} />
-              <Tooltip {...tooltipStyle} />
-              <Bar
-                dataKey="missions"
-                name="Missions"
-                fill="var(--chart-2)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={28}
-              />
-            </BarChart>
-          </ChartBox>
-        </Panel>
-
         <Panel title="Alerts by animal" subtitle="Alerts raised and total sightings">
           <ChartBox empty={!animals.length}>
             <BarChart data={animals} layout="vertical" margin={{ left: 12 }}>
@@ -261,27 +243,6 @@ function AnalyticsPage() {
                 radius={[0, 4, 4, 0]}
                 maxBarSize={18}
               />
-            </BarChart>
-          </ChartBox>
-        </Panel>
-
-        <Panel title="Alerts by level">
-          <ChartBox empty={!hasAlerts}>
-            <BarChart data={levels}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.3} />
-              <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={32} />
-              <Tooltip {...tooltipStyle} />
-              <Bar
-                dataKey="Alerts"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={56}
-                label={{ position: "top", fontSize: 12, fill: "var(--foreground)" }}
-              >
-                {levels.map((l) => (
-                  <Cell key={l.level} fill={LEVEL_COLOR[l.level]} />
-                ))}
-              </Bar>
             </BarChart>
           </ChartBox>
         </Panel>

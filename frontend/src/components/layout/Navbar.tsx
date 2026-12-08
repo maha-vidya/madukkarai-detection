@@ -1,17 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import {
-  Bell,
-  CheckCheck,
-  Menu,
-  Radar,
-  RefreshCw,
-  Search,
-  Settings2,
-  ShieldAlert,
-  X,
-} from "lucide-react";
+import { Bell, CheckCheck, Menu, Radar, RefreshCw, Search, ShieldAlert, X } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { clearAuthStorage } from "@/lib/auth-token";
 import { StatusBadge } from "@/components/ui-kit/StatusBadge";
@@ -347,7 +337,7 @@ function useActiveAlerts() {
   return alerts;
 }
 
-/** Top bar: search, system status, active-alert bell, settings and account. */
+/** Top bar: search, system status, active-alert bell, and account (settings are in its menu). */
 export function Navbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { user, userEmail, backendStatus, health, signOut } = useAppStore();
   const navigate = useNavigate();
@@ -533,12 +523,6 @@ export function Navbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
               </Link>
             </DropdownMenuContent>
           </DropdownMenu>
-
-          <Button variant="ghost" size="icon" className="hidden rounded-xl sm:inline-flex" asChild>
-            <Link to="/settings" aria-label="Settings">
-              <Settings2 className="h-5 w-5" />
-            </Link>
-          </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

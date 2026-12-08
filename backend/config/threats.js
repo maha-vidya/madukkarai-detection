@@ -17,11 +17,11 @@ export const THREAT_LEVELS = ["low", "medium", "high", "critical"];
 export const levelRank = (level) => THREAT_LEVELS.indexOf(level);
 
 export const DEFAULT_THREATS = [
-    { key: "elephant", label: "Elephant", level: "critical", minConfidence: 0.4, prompts: ["elephant"] },
-    { key: "tiger", label: "Tiger", level: "high", minConfidence: 0.3, prompts: ["tiger"] },
-    { key: "leopard", label: "Leopard", level: "high", minConfidence: 0.15, prompts: ["leopard", "panther"] },
-    { key: "gaur", label: "Gaur (Indian bison)", level: "medium", minConfidence: 0.5, prompts: ["gaur", "bison"] },
-    { key: "wild_boar", label: "Wild boar", level: "medium", minConfidence: 0.35, prompts: ["wild boar", "boar", "hog"] }
+    { key: "elephant", label: "Elephant", level: "critical", minConfidence: 0.4, minCount: 1, enabled: true, prompts: ["elephant"] },
+    { key: "tiger", label: "Tiger", level: "high", minConfidence: 0.3, minCount: 1, enabled: true, prompts: ["tiger"] },
+    { key: "leopard", label: "Leopard", level: "high", minConfidence: 0.15, minCount: 1, enabled: true, prompts: ["leopard", "panther"] },
+    { key: "gaur", label: "Gaur (Indian bison)", level: "medium", minConfidence: 0.5, minCount: 1, enabled: true, prompts: ["gaur", "bison"] },
+    { key: "wild_boar", label: "Wild boar", level: "medium", minConfidence: 0.35, minCount: 1, enabled: true, prompts: ["wild boar", "boar", "hog"] }
 ];
 
 // The AI service accepts at most 20 class names per request.
